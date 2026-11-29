@@ -9,11 +9,13 @@ import {
   Radio
 } from 'lucide-react';
 import { sosApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
 import { SkeuomorphicButton } from '../components/ui/SkeuomorphicButton';
 
 export const PanicPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [isPressing, setIsPressing] = useState(false);
   const [holdProgress, setHoldProgress] = useState(0); // 0 to 100%
   const [isTriggering, setIsTriggering] = useState(false);
@@ -60,6 +62,27 @@ export const PanicPage: React.FC = () => {
     };
   }, []);
 
+  const sendSosPayload = async (latitude: number, longitude: number, extraNote?: string) => {
+    try {
+      setStatusMessage('Menghubungkan ke Command Center & WhatsApp...');
+      await sosApi.triggerAlert({
+        siteId: user?.siteId || '11111111-1111-1111-1111-111111111111',
+        latitude,
+        longitude,
+        notes: extraNote
+          ? `PANIC BUTTON SOS DARURAT (${extraNote})`
+          : 'PANIC BUTTON SOS DARURAT DIPICU DARI PWA FIELD APP',
+      });
+      setIsTriggering(false);
+      setSosSentSuccess(true);
+    } catch (err: any) {
+      alert('Gagal mengirim SOS: ' + (err.response?.data?.message || err.message));
+      setIsTriggering(false);
+      setStatusMessage(null);
+      setHoldProgress(0);
+    }
+  };
+
   const handleTriggerSOS = async () => {
     setIsTriggering(true);
     setStatusMessage('Mengambil titik koordinat GPS presisi...');
@@ -67,35 +90,16 @@ export const PanicPage: React.FC = () => {
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         async (position) => {
-          try {
-            setStatusMessage('Menghubungkan ke Command Center & WhatsApp...');
-            await sosApi.triggerAlert({
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-              notes: 'PANIC BUTTON SOS DARURAT DIPICU DARI PWA FIELD APP',
-            });
-            setIsTriggering(false);
-            setSosSentSuccess(true);
-          } catch (err: any) {
-            alert('Gagal mengirim SOS: ' + (err.response?.data?.message || err.message));
-            setIsTriggering(false);
-            setStatusMessage(null);
-            setHoldProgress(0);
-          }
+          await sendSosPayload(position.coords.latitude, position.coords.longitude);
         },
-        () => {
-          alert('GPS gagal diperoleh. Pastikan izin lokasi perangkat telah aktif.');
-          setIsTriggering(false);
-          setStatusMessage(null);
-          setHoldProgress(0);
+        async () => {
+          // Emergency fallback: still dispatch SOS even if GPS is blocked/timed out
+          await sendSosPayload(0, 0, 'GPS_UNAVAILABLE');
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 },
       );
     } else {
-      alert('Browser tidak mendukung geolokasi GPS.');
-      setIsTriggering(false);
-      setStatusMessage(null);
-      setHoldProgress(0);
+      await sendSosPayload(0, 0, 'GPS_UNSUPPORTED');
     }
   };
 

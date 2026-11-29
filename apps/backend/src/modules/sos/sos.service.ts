@@ -222,11 +222,13 @@ export class SosService {
         e.alert_status AS "alertStatus",
         e.is_whatsapp_dispatched AS "isWhatsappDispatched",
         e.acknowledged_by AS "acknowledgedBy",
+        ack_u.full_name AS "acknowledgedByName",
         e.acknowledged_at AS "acknowledgedAt",
         e.resolution_notes AS "resolutionNotes"
       FROM emergency_alerts e
       JOIN users u ON e.user_id = u.id
       JOIN sites s ON e.site_id = s.id
+      LEFT JOIN users ack_u ON e.acknowledged_by = ack_u.id
       WHERE ${whereClause}
       ORDER BY e.triggered_at DESC
       LIMIT $${paramIdx} OFFSET $${paramIdx + 1}
@@ -280,11 +282,13 @@ export class SosService {
         e.is_whatsapp_dispatched AS "isWhatsappDispatched",
         e.whatsapp_dispatch_response AS "whatsappDispatchResponse",
         e.acknowledged_by AS "acknowledgedBy",
+        ack_u.full_name AS "acknowledgedByName",
         e.acknowledged_at AS "acknowledgedAt",
         e.resolution_notes AS "resolutionNotes"
       FROM emergency_alerts e
       JOIN users u ON e.user_id = u.id
       JOIN sites s ON e.site_id = s.id
+      LEFT JOIN users ack_u ON e.acknowledged_by = ack_u.id
       WHERE e.id = $1
       `,
       [alertId],
@@ -363,7 +367,11 @@ export class SosService {
     return row;
   }
 
-  async resolveAlert(alertId: string, resolutionNotes: string) {
+  async resolveAlert(alertId: string, resolutionNotes: string, isFalseAlarm = false) {
+    const finalNotes = isFalseAlarm
+      ? `[FALSE ALARM] ${resolutionNotes || 'Dinyatakan sebagai false alarm oleh supervisor.'}`
+      : (resolutionNotes || 'Situasi darurat telah ditangani dan dinyatakan aman.');
+
     const row = await this.db.queryOne(
       `
       UPDATE emergency_alerts
@@ -371,7 +379,7 @@ export class SosService {
       WHERE id = $1
       RETURNING id, alert_status AS "alertStatus", resolution_notes AS "resolutionNotes"
     `,
-      [alertId, resolutionNotes],
+      [alertId, finalNotes],
     );
 
     if (!row) {
@@ -381,7 +389,7 @@ export class SosService {
     this.eventsGateway.server?.emit('sos:status_changed', {
       alertId,
       alertStatus: 'RESOLVED',
-      resolutionNotes,
+      resolutionNotes: finalNotes,
     });
 
     return row;

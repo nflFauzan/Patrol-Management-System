@@ -252,4 +252,34 @@ describe('SosService (Panic Button SOS & WhatsApp Gateway Integration)', () => {
       expect(detail.timeOnly).toBe('16:45:25');
     });
   });
+
+  describe('TC-SOS-05: SOP Lifecycle (acknowledgeAlert & resolveAlert)', () => {
+    it('should acknowledge an active alert and emit sos:status_changed', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'sos-1',
+        alertStatus: 'ACKNOWLEDGED',
+        acknowledgedAt: '2026-11-29T09:00:00.000Z',
+      });
+
+      const res = await service.acknowledgeAlert('sos-1', 'sup-1');
+      expect(res.alertStatus).toBe('ACKNOWLEDGED');
+      expect((gatewayMock as any).server.emit).toHaveBeenCalledWith(
+        'sos:status_changed',
+        expect.objectContaining({ alertId: 'sos-1', alertStatus: 'ACKNOWLEDGED', acknowledgedBy: 'sup-1' }),
+      );
+    });
+
+    it('should resolve an alert with [FALSE ALARM] prefix when isFalseAlarm is true', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'sos-1',
+        alertStatus: 'RESOLVED',
+        resolutionNotes: '[FALSE ALARM] Terpencet di saku',
+      });
+
+      const res = await service.resolveAlert('sos-1', 'Terpencet di saku', true);
+      expect(res.alertStatus).toBe('RESOLVED');
+      const [, params] = (dbMock.queryOne as jest.Mock).mock.calls[0];
+      expect(params[1]).toBe('[FALSE ALARM] Terpencet di saku');
+    });
+  });
 });

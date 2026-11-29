@@ -21,14 +21,14 @@ export class SosController {
 
   @Get('active')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getActive() {
     return this.sosService.getActiveAlerts();
   }
 
   @Get('logs')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getLogs(
     @Query('page') page?: number,
     @Query('limit') limit?: number,
@@ -41,14 +41,14 @@ export class SosController {
 
   @Get('logs/:id')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getDetail(@Param('id') id: string) {
     return this.sosService.getSosDetail(id);
   }
 
   @Post(':id/acknowledge')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async acknowledge(
     @Param('id') id: string,
     @CurrentUser() user: User,
@@ -58,11 +58,11 @@ export class SosController {
 
   @Post(':id/resolve')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async resolve(
     @Param('id') id: string,
-    @Body() body: { resolutionNotes: string },
+    @Body() body: { resolutionNotes: string; isFalseAlarm?: boolean },
   ) {
-    return this.sosService.resolveAlert(id, body.resolutionNotes);
+    return this.sosService.resolveAlert(id, body.resolutionNotes, body.isFalseAlarm);
   }
 }
