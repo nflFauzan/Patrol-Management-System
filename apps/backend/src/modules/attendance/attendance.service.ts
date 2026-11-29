@@ -1069,6 +1069,8 @@ export class AttendanceService {
         ST_X(a.clock_in_coordinates::geometry) AS "clockInLongitude",
         a.clock_in_photo_key AS "clockInPhotoUrl",
         a.clock_in_distance_meters AS "clockInDistanceMeters",
+        a.is_late AS "isLate",
+        a.late_minutes AS "lateMinutes",
         a.clock_out_at AS "clockOutTime",
         ST_Y(a.clock_out_coordinates::geometry) AS "clockOutLatitude",
         ST_X(a.clock_out_coordinates::geometry) AS "clockOutLongitude",
@@ -1136,6 +1138,12 @@ export class AttendanceService {
       },
     ];
 
+    const distIn = row.clockInDistanceMeters !== null && row.clockInDistanceMeters !== undefined ? Number(row.clockInDistanceMeters) : null;
+    const distOut = row.clockOutDistanceMeters !== null && row.clockOutDistanceMeters !== undefined ? Number(row.clockOutDistanceMeters) : null;
+    const radius = Number(row.geofenceRadiusMeters) || 100;
+    const lateMins = Number(row.lateMinutes || 0);
+    const isLate = Boolean(row.isLate) || lateMins > 0;
+
     return {
       id: row.id,
       userId: row.userId,
@@ -1146,6 +1154,12 @@ export class AttendanceService {
       shiftName: row.shiftName || null,
       approvalStatus: row.approvalStatus || 'APPROVED',
       correctionNotes: row.correctionNotes || null,
+      isClockedOut: Boolean(clockOutDate),
+      isLate,
+      lateText: isLate ? this.formatLateDuration(lateMins) : null,
+      earlyDepartureMinutes: Number(row.earlyDepartureMinutes || 0),
+      clockInWithinGeofence: distIn !== null ? distIn <= radius : true,
+      clockOutWithinGeofence: distOut !== null ? distOut <= radius : null,
       clockInAt: clockInDate ? clockInDate.toISOString() : null,
       clockOutAt: clockOutDate ? clockOutDate.toISOString() : null,
       clockInDateFull,
@@ -1154,8 +1168,8 @@ export class AttendanceService {
       clockOutPhotoUrl: normalizePhotoUrl(row.clockOutPhotoUrl),
       locationsIn,
       locationsOut,
-      distanceInMeters: row.clockInDistanceMeters ? Number(row.clockInDistanceMeters) : null,
-      distanceOutMeters: row.clockOutDistanceMeters ? Number(row.clockOutDistanceMeters) : null,
+      distanceInMeters: distIn,
+      distanceOutMeters: distOut,
     };
   }
 

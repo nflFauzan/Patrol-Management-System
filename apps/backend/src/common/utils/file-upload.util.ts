@@ -26,13 +26,25 @@ export function saveBase64Image(
       return base64Data;
     }
 
+    // Strip data URI prefix if present (e.g. data:image/jpeg;base64,)
+    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '');
+
+    // In ephemeral cloud hosts (e.g. Render production) or when PERSIST_PHOTOS_INLINE=true,
+    // persist compressed JPEG as a Data URI in PostgreSQL TEXT so photos survive container redeploys.
+    const persistInline =
+      process.env.PERSIST_PHOTOS_INLINE === 'true' ||
+      process.env.RENDER === 'true' ||
+      process.env.NODE_ENV === 'production';
+
+    if (persistInline) {
+      return `data:image/jpeg;base64,${cleanBase64}`;
+    }
+
     const uploadsDir = path.join(process.cwd(), 'uploads');
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
 
-    // Strip data URI prefix if present (e.g. data:image/jpeg;base64,)
-    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '');
     const buffer = Buffer.from(cleanBase64, 'base64');
 
     const filename = `${prefix}_${userId}_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
@@ -51,7 +63,11 @@ export function saveBase64Image(
  */
 export function normalizePhotoUrl(photoKey?: string | null): string | null {
   if (!photoKey || typeof photoKey !== 'string') return null;
-  if (photoKey.startsWith('http://') || photoKey.startsWith('https://')) {
+  if (
+    photoKey.startsWith('http://') ||
+    photoKey.startsWith('https://') ||
+    photoKey.startsWith('data:image/')
+  ) {
     return photoKey;
   }
   const backendBase = process.env.PUBLIC_BACKEND_URL?.replace(/\/$/, '') || '';

@@ -655,6 +655,12 @@ export interface AttendanceDetailResponse {
   shiftName?: string | null;
   approvalStatus?: string;
   correctionNotes?: string | null;
+  isClockedOut?: boolean;
+  isLate?: boolean;
+  lateText?: string | null;
+  earlyDepartureMinutes?: number;
+  clockInWithinGeofence?: boolean;
+  clockOutWithinGeofence?: boolean | null;
   clockInAt?: string | null;
   clockOutAt?: string | null;
   clockInDateFull: string;

@@ -36,7 +36,21 @@ describe('file-upload.util', () => {
   it('TC-FILE-04: normalizePhotoUrl should format correctly', () => {
     expect(normalizePhotoUrl(null)).toBeNull();
     expect(normalizePhotoUrl('https://example.com/avatar.jpg')).toBe('https://example.com/avatar.jpg');
+    expect(normalizePhotoUrl('data:image/jpeg;base64,/9j/4AAQ')).toBe('data:image/jpeg;base64,/9j/4AAQ');
     expect(normalizePhotoUrl('/uploads/avatar.jpg')).toBe('/uploads/avatar.jpg');
     expect(normalizePhotoUrl('selfie_in_123.jpg')).toBe('/uploads/selfie_in_123.jpg');
+  });
+
+  it('TC-FILE-05: should persist inline Data URI when PERSIST_PHOTOS_INLINE=true', () => {
+    const prev = process.env.PERSIST_PHOTOS_INLINE;
+    process.env.PERSIST_PHOTOS_INLINE = 'true';
+    try {
+      const sampleBase64 = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+      const res = saveBase64Image(sampleBase64, 'selfie_in', 'usr-1');
+      expect(res).toBe('data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+    } finally {
+      if (prev === undefined) delete process.env.PERSIST_PHOTOS_INLINE;
+      else process.env.PERSIST_PHOTOS_INLINE = prev;
+    }
   });
 });
