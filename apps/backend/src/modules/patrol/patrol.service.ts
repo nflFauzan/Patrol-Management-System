@@ -8,7 +8,8 @@ import {
   Division,
   PatrolRecordsResponse,
   PatrolDetailResponse,
-  PatrolRecordItem
+  PatrolRecordItem,
+  parseCheckpointQrPayload,
 } from '@patrol/types';
 
 export interface RecordScanDto {
@@ -139,11 +140,13 @@ export class PatrolService {
     const checkpointParams: any[] = [];
 
     if (data.checkpointId) {
+      const cleanId = parseCheckpointQrPayload(data.checkpointId);
       checkpointQuery += ` AND (id::text = $1 OR qr_code_token = $1 OR qr_code_token ILIKE $1)`;
-      checkpointParams.push(data.checkpointId);
+      checkpointParams.push(cleanId || data.checkpointId);
     } else if (data.qrPayload) {
+      const cleanPayload = parseCheckpointQrPayload(data.qrPayload);
       checkpointQuery += ` AND (qr_code_token = $1 OR qr_code_token ILIKE $1 OR id::text = $1)`;
-      checkpointParams.push(data.qrPayload);
+      checkpointParams.push(cleanPayload || data.qrPayload);
     } else {
       throw new BadRequestException('Either checkpointId or qrPayload must be provided');
     }
@@ -154,25 +157,9 @@ export class PatrolService {
       throw new NotFoundException('Checkpoint not found or inactive');
     }
 
-    // Check user division vs checkpoint category (patroli.site parity & RBAC)
-    const user = await this.db.queryOne<any>('SELECT division FROM users WHERE id = $1', [userId]);
-    if (user && user.division) {
-      const isSecurityUser = user.division.toLowerCase().includes('security') || user.division.toLowerCase().includes('satpam');
-      const isCleaningUser = user.division.toLowerCase().includes('cleaning');
-      const isDriverUser = user.division.toLowerCase().includes('driver');
-      const isSecurityCp = cp.category.toLowerCase().includes('security') || cp.category.toLowerCase().includes('satpam');
-      const isCleaningCp = cp.category.toLowerCase().includes('clean');
-
-      if (isDriverUser) {
-        throw new ForbiddenException('Driver logistik tidak memiliki izin melakukan patroli pos keamanan');
-      }
-      if (isCleaningUser && isSecurityCp) {
-        throw new ForbiddenException('Petugas cleaning service tidak memiliki izin melakukan patroli keamanan');
-      }
-      if (isSecurityUser && isCleaningCp) {
-        throw new ForbiddenException('Petugas keamanan tidak memiliki akses checklist kebersihan di endpoint patroli');
-      }
-    }
+    // Unified 1-door patrol scan: all operational divisions (Security, Cleaning, Driver, Staff)
+    // are permitted to scan checkpoints and submit post-scan activity logs.
+    await this.db.queryOne<any>('SELECT division FROM users WHERE id = $1', [userId]);
 
     // Idempotency check: if client already submitted this transaction ID
     if (data.id) {

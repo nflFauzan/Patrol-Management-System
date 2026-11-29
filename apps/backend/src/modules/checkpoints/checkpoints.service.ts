@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { parseCheckpointQrPayload } from '@patrol/types';
 
 export interface CheckpointItem {
   id: string;
@@ -135,11 +136,13 @@ export class CheckpointsService {
   }
 
   async findByQrToken(qrToken: string): Promise<CheckpointItem> {
+    const parsedToken = parseCheckpointQrPayload(qrToken);
     const row = await this.db.queryOne<any>(
       `
       SELECT 
         c.id, 
         c.site_id AS "siteId", 
+        s.name AS "siteName",
         c.qr_code_token AS "qrCodeToken", 
         c.category, 
         c.name, 
@@ -155,7 +158,7 @@ export class CheckpointsService {
       JOIN sites s ON c.site_id = s.id
       WHERE (c.qr_code_token = $1 OR c.qr_code_token ILIKE $1 OR c.id::text = $1) AND c.is_active = true
     `,
-      [qrToken],
+      [parsedToken || qrToken],
     );
 
     if (!row) {
@@ -199,6 +202,53 @@ export class CheckpointsService {
     );
 
     return this.findById(row.id);
+  }
+
+  async update(
+    id: string,
+    data: {
+      siteId?: string;
+      category?: string;
+      name?: string;
+      locationDetail?: string;
+      taskDescription?: string;
+      isActive?: boolean;
+    },
+  ): Promise<CheckpointItem> {
+    await this.findById(id);
+    await this.db.query(
+      `
+      UPDATE checkpoints
+      SET
+        site_id = COALESCE($2, site_id),
+        category = COALESCE($3, category),
+        name = COALESCE($4, name),
+        location_detail = COALESCE($5, location_detail),
+        task_description = COALESCE($6, task_description),
+        is_active = COALESCE($7, is_active),
+        updated_at = NOW()
+      WHERE id = $1
+      `,
+      [
+        id,
+        data.siteId ?? null,
+        data.category ?? null,
+        data.name ?? null,
+        data.locationDetail ?? null,
+        data.taskDescription ?? null,
+        data.isActive ?? null,
+      ],
+    );
+    return this.findById(id);
+  }
+
+  async remove(id: string): Promise<{ deleted: boolean; id: string }> {
+    await this.findById(id);
+    await this.db.query(
+      `UPDATE checkpoints SET is_active = false, updated_at = NOW() WHERE id = $1`,
+      [id],
+    );
+    return { deleted: true, id };
   }
 
   async bulkImport(items: any[]): Promise<{ importedCount: number; errors: string[] }> {

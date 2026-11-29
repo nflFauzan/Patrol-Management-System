@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { X, Printer, Shield } from 'lucide-react';
+import { buildCheckpointQrUrl } from '@patrol/types';
 import { QrCodeSvg } from '../lib/qrGenerator';
 import { CheckpointItem } from '../lib/DataContext';
 
@@ -73,10 +74,10 @@ export const PrintQrModal: React.FC<PrintQrModalProps> = ({
             className="w-[350px] border-2 border-black bg-[#f4e5dd] p-4 text-center text-uppercase flex flex-col items-center shadow-md rounded-sm"
             style={{ backgroundColor: '#f4e5dd' }}
           >
-            {/* Scannable ISO QR Code */}
-            <div className="bg-white p-2 border border-black/30 rounded-xs flex items-center justify-center">
+            {/* Scannable ISO QR Code (Deep-Link URL for Native Camera + PWA Scanner) */}
+            <div className="bg-white p-3 border border-black/30 rounded-xs flex items-center justify-center">
               <QrCodeSvg
-                value={checkpoint.qrCodeToken || checkpoint.id}
+                value={buildCheckpointQrUrl(checkpoint.qrCodeToken || checkpoint.id)}
                 size={270}
                 className="mx-auto"
               />

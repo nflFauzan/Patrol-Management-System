@@ -21,7 +21,7 @@ import {
   Car
 } from 'lucide-react';
 import { Attendance } from '@patrol/types';
-import { attendanceApi } from '../services/api';
+import { attendanceApi, checkpointsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSosListener } from '../context/SosListenerContext';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
@@ -46,9 +46,10 @@ export const DashboardPage: React.FC = () => {
   };
 
   const [activeAttendance, setActiveAttendance] = useState<Attendance | null>(null);
+  const [checkpointCount, setCheckpointCount] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<'beranda' | 'patroli' | 'laporan' | 'profil'>('beranda');
 
-  // Check today's attendance status
+  // Check today's attendance status & checkpoint count
   useEffect(() => {
     const checkStatus = async () => {
       try {
@@ -59,26 +60,31 @@ export const DashboardPage: React.FC = () => {
       } catch (err) {
         console.warn('Could not fetch today status:', err);
       }
+
+      try {
+        if (user?.siteId) {
+          const cps = await checkpointsApi.getBySite(user.siteId);
+          if (Array.isArray(cps)) {
+            setCheckpointCount(cps.length);
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch checkpoint count:', err);
+      }
     };
     checkStatus();
-  }, []);
+  }, [user?.siteId]);
 
   const isClockedIn = !!(activeAttendance && activeAttendance.clockInTime && !activeAttendance.clockOutTime);
 
-  const handleOpenInputKegiatan = () => {
-    if (userProfile.role === 'CHIEF' || userProfile.rank === 'CHIEF') {
-      navigate('/validasi-patroli/xxxxx_xxxxxxxxxxxxx.php');
-    } else if (userProfile.role === 'COMMANDER' || userProfile.rank === 'DANRU') {
-      navigate('/validasi-patroli/xxxxx_xxxxxxxxxxxx.php');
-    } else if (userProfile.division === 'DRIVER' || userProfile.role === 'DRIVER') {
-      navigate('/validasi-patroli/xxxxx_xxxxxxxxxx.php');
-    } else if (userProfile.division === 'CLEANING' || userProfile.role === 'CLEANER') {
-      navigate('/validasi-patroli/cleaning-checklist');
-    } else if (userProfile.division === 'STAFF' || userProfile.role === 'STAFF') {
-      navigate('/validasi-patroli/xxxxx_xxxxxxxxxxxxxx.php');
-    } else {
-      navigate('/validasi-patroli/xxxxx_xxxxxxxxx.php');
-    }
+  // Unified 1-door patrol scan for ALL operational roles/divisions
+  const handleOpenScanPatroli = () => {
+    navigate('/patrol-scan');
+  };
+
+  // Patroli Aktif opens daily checkpoint progress list WITHOUT opening camera
+  const handleOpenPatroliAktif = () => {
+    navigate('/validasi-patroli/patrol-active');
   };
 
   return (
@@ -149,7 +155,7 @@ export const DashboardPage: React.FC = () => {
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500">Pos / Checkpoint</p>
-              <p className="text-base font-extrabold text-slate-800 tracking-tight">7</p>
+              <p className="text-base font-extrabold text-slate-800 tracking-tight">{checkpointCount}</p>
             </div>
           </SurfaceCard>
 
@@ -178,10 +184,10 @@ export const DashboardPage: React.FC = () => {
           </SurfaceCard>
         </div>
 
-        {/* Hero Active Patrol Pill Card */}
+        {/* Hero Active Patrol Pill Card (Opens checkpoint progress list, NOT camera) */}
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/xxxxx_xxxxxxxxx.php')}
+          onClick={handleOpenPatroliAktif}
           className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-sky-500 via-sky-600 to-sky-700 text-white shadow-sky-glow border-t border-white/30 border-b border-sky-800 flex items-center justify-between transition hover:brightness-105 active:scale-[0.99]"
         >
           <div className="flex items-center space-x-3">
@@ -190,7 +196,9 @@ export const DashboardPage: React.FC = () => {
             </div>
             <div className="text-left">
               <div className="text-xs font-extrabold tracking-wide">Patroli Aktif</div>
-              <div className="text-[11px] text-sky-100 font-medium">7 Checkpoint Pos Terdaftar</div>
+              <div className="text-[11px] text-sky-100 font-medium">
+                {checkpointCount} Checkpoint Pos Terdaftar • Lihat Progress
+              </div>
             </div>
           </div>
           <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
@@ -250,20 +258,14 @@ export const DashboardPage: React.FC = () => {
               </button>
             )}
 
-            {/* Action 2: Scan QR / Input Kegiatan */}
+            {/* Action 2: Unified Scan Patroli (1 door for ALL roles) */}
             <button
               type="button"
-              onClick={handleOpenInputKegiatan}
+              onClick={handleOpenScanPatroli}
               className="p-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-600 text-white font-bold text-xs flex flex-col items-center justify-center gap-1.5 shadow-soft-xs border-t border-white/30 active:scale-95 transition"
             >
               <QrCode className="w-5 h-5" />
-              <span>
-                {userProfile.division === 'DRIVER'
-                  ? 'Log Armada'
-                  : userProfile.division === 'CLEANING'
-                    ? 'Checklist Zona'
-                    : 'Scan Patroli'}
-              </span>
+              <span>Scan Patroli</span>
             </button>
 
             {/* Action 3: Riwayat Absen */}
@@ -363,7 +365,7 @@ export const DashboardPage: React.FC = () => {
           type="button"
           onClick={() => {
             setActiveTab('patroli');
-            handleOpenInputKegiatan();
+            handleOpenPatroliAktif();
           }}
           className={`flex-1 min-h-[48px] py-1 flex flex-col items-center justify-center space-y-0.5 transition ${activeTab === 'patroli' ? 'text-sky-600' : 'text-slate-400 hover:text-slate-600'
             }`}

@@ -2,6 +2,7 @@ import { PatrolService } from './patrol.service';
 import { DatabaseService } from '../../database/database.service';
 import { EventsGateway } from '../gateway/events.gateway';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { buildCheckpointQrUrl, parseCheckpointQrPayload } from '@patrol/types';
 
 describe('PatrolService (QR Code Checkpoint Patrol & Incident Tracking)', () => {
   let service: PatrolService;
@@ -364,6 +365,66 @@ describe('PatrolService (QR Code Checkpoint Patrol & Incident Tracking)', () => 
       expect(res.success).toBe(true);
       const [tlSql] = (dbMock.queryOne as jest.Mock).mock.calls[0];
       expect(tlSql).not.toContain('$1::uuid');
+    });
+  });
+
+  describe('QR-01: Deep-Link URL QR Parsing & Unified Multi-Division Scan', () => {
+    it('should build and parse deep-link QR URLs as well as raw QR tokens', () => {
+      const url = buildCheckpointQrUrl('QR-HQ-GATE-01');
+      expect(url).toBe('https://patrol-management-system.pages.dev/patrol-scan?code=QR-HQ-GATE-01');
+      expect(parseCheckpointQrPayload(url)).toBe('QR-HQ-GATE-01');
+      expect(parseCheckpointQrPayload('/patrol-scan?code=QR%2001')).toBe('QR 01');
+      expect(parseCheckpointQrPayload('QR-RAW-TOKEN')).toBe('QR-RAW-TOKEN');
+    });
+
+    it('should allow CLEANING division to scan checkpoint via deep-link URL payload', async () => {
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 'c1111111-1111-1111-1111-111111111101',
+          site_id: '11111111-1111-1111-1111-111111111111',
+          name: 'Lobby Utama',
+          qr_code_token: 'QR-HQ-GATE-01',
+          category: 'Security',
+          location_detail: 'Lobby Lt 1',
+        })
+        .mockResolvedValueOnce({ division: 'CLEANING' })
+        .mockResolvedValueOnce({
+          id: 'patrol-log-clean-01',
+          siteId: '11111111-1111-1111-1111-111111111111',
+          checkpointId: 'c1111111-1111-1111-1111-111111111101',
+          userId: 'user-clean-01',
+          scannedAt: new Date().toISOString(),
+          latitude: -6.2215,
+          longitude: 106.8055,
+          statusResult: 'Situasi Aman Terkendali',
+          notes: '[Checklist Kebersihan] Lantai bersih',
+        })
+        .mockResolvedValueOnce({
+          full_name: 'Siti Kebersihan',
+          username: 'siti_clean',
+          division: 'CLEANING',
+        });
+
+      (dbMock.checkCheckpointProximity as jest.Mock).mockResolvedValueOnce({
+        isWithin: true,
+        distanceMeters: 12,
+        checkpointName: 'Lobby Utama',
+        siteName: 'Head Office',
+        geofenceRadiusMeters: 100,
+      });
+
+      const result = await service.recordScan('user-clean-01', {
+        siteId: '11111111-1111-1111-1111-111111111111',
+        qrPayload: 'https://patrol-management-system.pages.dev/patrol-scan?code=QR-HQ-GATE-01',
+        latitude: -6.2215,
+        longitude: 106.8055,
+        statusResult: 'Situasi Aman Terkendali',
+        notes: '[Checklist Kebersihan] Lantai bersih',
+      });
+
+      expect(result.id).toBe('patrol-log-clean-01');
+      const [, lookupParams] = (dbMock.queryOne as jest.Mock).mock.calls[0];
+      expect(lookupParams).toEqual(['QR-HQ-GATE-01']);
     });
   });
 });

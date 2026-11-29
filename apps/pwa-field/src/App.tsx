@@ -13,6 +13,7 @@ import { ActivityHistoryPage } from './pages/ActivityHistoryPage';
 import { PanicPage } from './pages/PanicPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PatrolScanPage } from './pages/PatrolScanPage';
+import { PatrolActivePage } from './pages/PatrolActivePage';
 import { DriverTripPage } from './pages/DriverTripPage';
 import { CommanderReportPage } from './pages/CommanderReportPage';
 import { ChiefReportPage } from './pages/ChiefReportPage';
@@ -118,8 +119,16 @@ export default function App() {
           <Route
             path="/validasi-patroli/xxxxx_xxxxxxxxx.php"
             element={
-              <ProtectedRoute requiredPermission="PATROL:VALIDATE">
+              <ProtectedRoute>
                 <PatrolScanPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/validasi-patroli/patrol-active"
+            element={
+              <ProtectedRoute>
+                <PatrolActivePage />
               </ProtectedRoute>
             }
           />
@@ -232,7 +241,7 @@ export default function App() {
           <Route
             path="/xxxxx_xxxxxxxxx.php"
             element={
-              <ProtectedRoute requiredPermission="PATROL:VALIDATE">
+              <ProtectedRoute>
                 <PatrolScanPage />
               </ProtectedRoute>
             }
@@ -279,7 +288,9 @@ export default function App() {
           <Route path="/activity-history" element={<ProtectedRoute><ActivityHistoryPage /></ProtectedRoute>} />
           <Route path="/panic" element={<ProtectedRoute><PanicPage /></ProtectedRoute>} />
           <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-          <Route path="/patrol-scan" element={<ProtectedRoute requiredPermission="PATROL:VALIDATE"><PatrolScanPage /></ProtectedRoute>} />
+          <Route path="/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
+          <Route path="/patrol-active" element={<ProtectedRoute><PatrolActivePage /></ProtectedRoute>} />
+          <Route path="/validasi-patroli/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
           <Route path="/driver-trip" element={<ProtectedRoute requiredPermission="DRIVER:MONITOR"><DriverTripPage /></ProtectedRoute>} />
           <Route path="/commander-report" element={<ProtectedRoute><CommanderReportPage /></ProtectedRoute>} />
           <Route path="/chief-report" element={<ProtectedRoute><ChiefReportPage /></ProtectedRoute>} />

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +31,11 @@ export const LoginPage: React.FC = () => {
         hp_input: hpInput,
       });
 
-      navigate('/validasi-patroli/');
+      const fromState = (location.state as any)?.from;
+      const redirectTo = fromState?.pathname
+        ? `${fromState.pathname}${fromState.search || ''}`
+        : '/validasi-patroli/';
+      navigate(redirectTo, { replace: true });
     } catch (err: any) {
       setErrorMessage(err.response?.data?.message || err.message || 'Login gagal, periksa username dan password.');
     } finally {

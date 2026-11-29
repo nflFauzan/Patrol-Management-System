@@ -1329,4 +1329,73 @@ export interface PatrolHourlyActivity {
   checkpointName: string | null;
 }
 
+// ----------------------------------------------------------------------------
+// QR PAYLOAD & DEEP-LINK HELPERS (SSOT)
+// ----------------------------------------------------------------------------
+
+export const DEFAULT_PWA_BASE_URL = 'https://patrol-management-system.pages.dev';
+
+/**
+ * Builds a universal deep-link URL for checkpoint QR codes so both
+ * native phone cameras (Google Lens / iOS Camera) and the in-app PWA scanner
+ * can resolve the checkpoint seamlessly.
+ */
+export function buildCheckpointQrUrl(
+  qrCodeToken: string,
+  pwaBaseUrl: string = DEFAULT_PWA_BASE_URL,
+): string {
+  const cleanToken = (qrCodeToken || '').trim();
+  if (!cleanToken) return '';
+  if (/^https?:\/\//i.test(cleanToken)) {
+    return cleanToken;
+  }
+  const normalizedBase = pwaBaseUrl.replace(/\/+$/, '');
+  return `${normalizedBase}/patrol-scan?code=${encodeURIComponent(cleanToken)}`;
+}
+
+/**
+ * Extracts the canonical checkpoint token/ID from any QR payload:
+ * - Full deep-link URL (e.g. https://.../patrol-scan?code=QR-123)
+ * - Relative deep-link path (e.g. /patrol-scan?code=QR-123)
+ * - Raw token or UUID (e.g. QR-123 or c1111111-...)
+ */
+export function parseCheckpointQrPayload(rawPayload: string): string {
+  const trimmed = (rawPayload || '').trim();
+  if (!trimmed) return '';
+
+  // Handle full or relative URL with ?code=... or ?token=... or ?kode_aset=...
+  if (trimmed.includes('://') || trimmed.startsWith('/')) {
+    try {
+      const urlObj = new URL(trimmed, DEFAULT_PWA_BASE_URL);
+      const codeParam =
+        urlObj.searchParams.get('code') ||
+        urlObj.searchParams.get('token') ||
+        urlObj.searchParams.get('kode_aset');
+      if (codeParam && codeParam.trim()) {
+        return codeParam.trim();
+      }
+      const segments = urlObj.pathname.split('/').filter(Boolean);
+      const last = segments[segments.length - 1];
+      if (last && last !== 'patrol-scan' && last !== 'scan') {
+        return decodeURIComponent(last).trim();
+      }
+    } catch {
+      // Fall through to raw regex extraction
+    }
+  }
+
+  // Fallback query-string extraction if URL constructor failed
+  const match = trimmed.match(/[?&](?:code|token|kode_aset)=([^&#]+)/i);
+  if (match && match[1]) {
+    try {
+      return decodeURIComponent(match[1]).trim();
+    } catch {
+      return match[1].trim();
+    }
+  }
+
+  return trimmed;
+}
+
+
 

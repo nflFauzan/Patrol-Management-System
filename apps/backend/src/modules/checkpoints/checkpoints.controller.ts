@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { CheckpointsService, CheckpointItem } from './checkpoints.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -37,6 +37,18 @@ export class CheckpointsController {
   @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
   async create(@Body() body: any): Promise<CheckpointItem> {
     return this.checkpointsService.create(body);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  async update(@Param('id') id: string, @Body() body: any): Promise<CheckpointItem> {
+    return this.checkpointsService.update(id, body);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  async remove(@Param('id') id: string) {
+    return this.checkpointsService.remove(id);
   }
 
   @Post('bulk-import')

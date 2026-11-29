@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { X, Printer, Shield } from 'lucide-react';
+import { buildCheckpointQrUrl } from '@patrol/types';
 import { QrCodeSvg } from '../lib/qrGenerator';
 import { CheckpointItem } from '../lib/DataContext';
 
@@ -152,11 +153,11 @@ export const BatchPrintQrModal: React.FC<BatchPrintQrModalProps> = ({
               {items.map((item) => (
                 <div key={item.id} className="batch-col w-full">
                   <div className="batch-kotak border border-slate-300 rounded-lg p-3 text-center flex flex-col items-center justify-between min-h-[260px] bg-slate-50/30 hover:bg-slate-50 transition">
-                    {/* QR Code */}
-                    <div className="bg-white p-2 border border-slate-200 rounded shadow-2xs flex items-center justify-center">
+                    {/* QR Code (Deep-Link URL for Native Camera + PWA Scanner) */}
+                    <div className="bg-white p-2.5 border border-slate-200 rounded shadow-2xs flex items-center justify-center">
                       <QrCodeSvg
-                        value={item.qrCodeToken || item.id}
-                        size={140}
+                        value={buildCheckpointQrUrl(item.qrCodeToken || item.id)}
+                        size={150}
                         className="mx-auto"
                       />
                     </div>

@@ -537,16 +537,83 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSites((prev) => prev.filter((s) => s.id !== id));
   };
 
-  const addCheckpoint = (cp: CheckpointItem) => {
+  const addCheckpoint = async (cp: CheckpointItem) => {
     setCheckpoints((prev) => [cp, ...prev]);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
+      const targetSite = sites.find((s) => s.id === cp.siteId || s.name === cp.siteName);
+      const res = await fetch(`${API_BASE_URL}/checkpoints`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          siteId: cp.siteId || targetSite?.id,
+          qrCodeToken: cp.qrCodeToken,
+          category: cp.category,
+          name: cp.name,
+          locationDetail: cp.locationDetail,
+          taskDescription: cp.taskDescription,
+          isActive: true,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setCheckpoints((prev) =>
+          prev.map((item) =>
+            item.id === cp.id
+              ? {
+                  ...item,
+                  id: created.id || item.id,
+                  siteId: created.siteId || item.siteId,
+                  qrCodeToken: created.qrCodeToken || item.qrCodeToken,
+                }
+              : item,
+          ),
+        );
+      }
+    } catch (err) {
+      console.warn('Failed to persist checkpoint to backend:', err);
+    }
   };
 
-  const updateCheckpoint = (cp: CheckpointItem) => {
+  const updateCheckpoint = async (cp: CheckpointItem) => {
     setCheckpoints((prev) => prev.map((c) => (c.id === cp.id ? cp : c)));
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
+      await fetch(`${API_BASE_URL}/checkpoints/${cp.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          siteId: cp.siteId,
+          category: cp.category,
+          name: cp.name,
+          locationDetail: cp.locationDetail,
+          taskDescription: cp.taskDescription,
+        }),
+      });
+    } catch (err) {
+      console.warn('Failed to update checkpoint on backend:', err);
+    }
   };
 
-  const deleteCheckpoint = (id: string) => {
+  const deleteCheckpoint = async (id: string) => {
     setCheckpoints((prev) => prev.filter((c) => c.id !== id));
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
+      await fetch(`${API_BASE_URL}/checkpoints/${id}`, {
+        method: 'DELETE',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+    } catch (err) {
+      console.warn('Failed to delete checkpoint on backend:', err);
+    }
   };
 
   const addUser = async (user: UserItem) => {
