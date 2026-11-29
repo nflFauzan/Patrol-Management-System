@@ -130,8 +130,22 @@ export const rbacApi = {
 };
 
 export const sitesApi = {
-  getAll: async () => {
-    const res = await apiClient.get('/sites');
+  getAll: async (includeInactive = false) => {
+    const res = await apiClient.get('/sites', {
+      params: includeInactive ? { includeInactive: 'true' } : undefined,
+    });
+    return res.data;
+  },
+  create: async (data: any) => {
+    const res = await apiClient.post('/sites', data);
+    return res.data;
+  },
+  update: async (id: string, data: any) => {
+    const res = await apiClient.put(`/sites/${id}`, data);
+    return res.data;
+  },
+  remove: async (id: string) => {
+    const res = await apiClient.delete(`/sites/${id}`);
     return res.data;
   },
 };

@@ -41,8 +41,15 @@ CREATE TABLE company_profile (
 -- ============================================================================
 CREATE TABLE sites (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    code VARCHAR(20) UNIQUE,
     name VARCHAR(150) NOT NULL,
+    description TEXT,
     address TEXT,
+    city VARCHAR(100) DEFAULT 'Indonesia',
+    facility_type VARCHAR(50) DEFAULT 'Kantor',
+    pic_name VARCHAR(120),
+    pic_phone VARCHAR(30),
+    operational_hours VARCHAR(100),
     coordinates GEOMETRY(Point, 4326) NOT NULL, -- Format Spasial WGS84 (Lng, Lat)
     geofence_radius_meters INT DEFAULT 100,     -- Radius toleransi presensi fisik (meter)
     is_active BOOLEAN DEFAULT TRUE,

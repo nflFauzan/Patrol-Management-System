@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import io, { Socket } from 'socket.io-client';
 import { AreaSiteData } from '../components/AreaManagementView';
-import { API_BASE_URL, dashboardApi } from '@/lib/api';
+import { API_BASE_URL, dashboardApi, sitesApi } from '@/lib/api';
 import type { DashboardSummary, DashboardNotificationItem, PatrolHourlyActivity } from '@patrol/types';
 import { GlobalSosOverlay } from '../components/GlobalSosOverlay';
 
@@ -64,9 +64,9 @@ interface DataContextType {
   checkpoints: CheckpointItem[];
   users: UserItem[];
   refreshData: () => Promise<void>;
-  addSite: (site: AreaSiteData) => void;
-  updateSite: (site: AreaSiteData) => void;
-  deleteSite: (id: string) => void;
+  addSite: (site: AreaSiteData) => Promise<void>;
+  updateSite: (site: AreaSiteData) => Promise<void>;
+  deleteSite: (id: string) => Promise<void>;
   addCheckpoint: (cp: CheckpointItem) => void;
   updateCheckpoint: (cp: CheckpointItem) => void;
   deleteCheckpoint: (id: string) => void;
@@ -284,8 +284,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const headers = { Authorization: `Bearer ${token}` };
 
-      // 1. Fetch sites
-      const sitesRes = await fetch(`${API_BASE_URL}/sites`, { headers });
+      // 1. Fetch sites (include inactive for Data Induk management)
+      const sitesRes = await fetch(`${API_BASE_URL}/sites?includeInactive=true`, { headers });
       if (sitesRes.ok) {
         const sitesData = await sitesRes.json();
         if (Array.isArray(sitesData)) {
@@ -474,15 +474,66 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [refreshDashboard]);
 
-  const addSite = (site: AreaSiteData) => {
-    setSites((prev) => [site, ...prev]);
+  const addSite = async (site: AreaSiteData) => {
+    const created = await sitesApi.create({
+      code: site.code,
+      name: site.name,
+      description: site.description,
+      address: site.address,
+      city: site.city,
+      facilityType: site.facilityType,
+      picName: site.picName,
+      picPhone: site.picPhone,
+      operationalHours: site.operationalHours,
+      latitude: site.latitude,
+      longitude: site.longitude,
+      geofenceRadiusMeters: site.geofenceRadiusMeters,
+      isActive: site.isActive ?? true,
+      shiftPagiIn: site.shiftPagiIn,
+      shiftPagiOut: site.shiftPagiOut,
+      shiftSiangIn: site.shiftSiangIn,
+      shiftSiangOut: site.shiftSiangOut,
+      shiftMalamIn: site.shiftMalamIn,
+      shiftMalamOut: site.shiftMalamOut,
+      shiftStaffIn: site.shiftStaffIn,
+      shiftStaffOut: site.shiftStaffOut,
+      shiftChiefIn: site.shiftChiefIn,
+      shiftChiefOut: site.shiftChiefOut,
+    });
+    setSites((prev) => [created, ...prev]);
   };
 
-  const updateSite = (site: AreaSiteData) => {
-    setSites((prev) => prev.map((s) => (s.id === site.id ? site : s)));
+  const updateSite = async (site: AreaSiteData) => {
+    const updated = await sitesApi.update(site.id, {
+      code: site.code,
+      name: site.name,
+      description: site.description,
+      address: site.address,
+      city: site.city,
+      facilityType: site.facilityType,
+      picName: site.picName,
+      picPhone: site.picPhone,
+      operationalHours: site.operationalHours,
+      latitude: site.latitude,
+      longitude: site.longitude,
+      geofenceRadiusMeters: site.geofenceRadiusMeters,
+      isActive: site.isActive ?? true,
+      shiftPagiIn: site.shiftPagiIn,
+      shiftPagiOut: site.shiftPagiOut,
+      shiftSiangIn: site.shiftSiangIn,
+      shiftSiangOut: site.shiftSiangOut,
+      shiftMalamIn: site.shiftMalamIn,
+      shiftMalamOut: site.shiftMalamOut,
+      shiftStaffIn: site.shiftStaffIn,
+      shiftStaffOut: site.shiftStaffOut,
+      shiftChiefIn: site.shiftChiefIn,
+      shiftChiefOut: site.shiftChiefOut,
+    });
+    setSites((prev) => prev.map((s) => (s.id === site.id ? updated : s)));
   };
 
-  const deleteSite = (id: string) => {
+  const deleteSite = async (id: string) => {
+    await sitesApi.remove(id);
     setSites((prev) => prev.filter((s) => s.id !== id));
   };
 

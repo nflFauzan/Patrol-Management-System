@@ -132,6 +132,10 @@ export interface Site {
   description?: string | null;
   address: string;
   city: string;
+  facilityType?: string | null;
+  picName?: string | null;
+  picPhone?: string | null;
+  operationalHours?: string | null;
   latitude: number;
   longitude: number;
   geofenceRadiusMeters: number;

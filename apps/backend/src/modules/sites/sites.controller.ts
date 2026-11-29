@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { SitesService } from './sites.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -11,8 +11,8 @@ export class SitesController {
   constructor(private sitesService: SitesService) {}
 
   @Get()
-  async getAll(): Promise<Site[]> {
-    return this.sitesService.findAll();
+  async getAll(@Query('includeInactive') includeInactive?: string): Promise<Site[]> {
+    return this.sitesService.findAll(includeInactive === 'true');
   }
 
   @Get(':id')
@@ -21,9 +21,27 @@ export class SitesController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER)
   async create(@Body() body: Partial<Site>): Promise<Site> {
     return this.sitesService.create(body);
+  }
+
+  @Put(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER)
+  async update(@Param('id') id: string, @Body() body: Partial<Site>): Promise<Site> {
+    return this.sitesService.update(id, body);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER)
+  async patch(@Param('id') id: string, @Body() body: Partial<Site>): Promise<Site> {
+    return this.sitesService.update(id, body);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER)
+  async remove(@Param('id') id: string): Promise<{ id: string; deleted: boolean }> {
+    return this.sitesService.remove(id);
   }
 
   @Post(':id/verify-geofence')
