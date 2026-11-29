@@ -600,12 +600,16 @@ export interface AttendanceRecordItem {
   personilName: string;
   userAvatar?: string | null;
   statusType?: number;
+  shiftName?: string | null;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  correctionNotes?: string | null;
   // Clock in info
   clockInAt?: string | null;
   clockInDateStr: string; // e.g. "Sabtu, 17 Oct 2026"
   clockInTimeStr: string; // e.g. "00:46:13"
   isLate: boolean;
   lateText?: string | null; // e.g. "3 jam 1 menit 17 detik"
+  earlyDepartureMinutes?: number;
   clockInWithinGeofence: boolean;
   clockInLatitude?: number | null;
   clockInLongitude?: number | null;
@@ -648,6 +652,9 @@ export interface AttendanceDetailResponse {
   siteName: string;
   division: string;
   userAvatar?: string | null;
+  shiftName?: string | null;
+  approvalStatus?: string;
+  correctionNotes?: string | null;
   clockInAt?: string | null;
   clockOutAt?: string | null;
   clockInDateFull: string;
@@ -944,6 +951,19 @@ export interface LeaveRequestDto {
   leaveReason: string;
   attachmentBase64?: string;
   deviceTimestamp?: string;
+}
+
+export interface CorrectAttendanceDto {
+  clockInAt?: string | null;
+  clockOutAt?: string | null;
+  shiftName?: string;
+  statusType?: number;
+  correctionNotes: string;
+}
+
+export interface ApproveLeaveDto {
+  approvalStatus: 'APPROVED' | 'REJECTED';
+  correctionNotes?: string;
 }
 
 // Patrol DTOs

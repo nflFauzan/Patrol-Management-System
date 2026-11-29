@@ -295,7 +295,7 @@ export const AttendancePatroliDetailModal: React.FC<AttendancePatroliDetailModal
                         {data.personilName}
                       </h4>
                       <p className="text-muted font-size-sm text-sm text-gray-500 mt-1 uppercase" style={{ margin: 0 }}>
-                        {data.siteName} • {data.division}
+                        {data.siteName} • {data.division}{data.shiftName ? ` • ${data.shiftName}` : ''}
                       </p>
                     </div>
                   </div>

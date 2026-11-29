@@ -16,6 +16,8 @@ import {
   ClockInRequestDto,
   ClockOutRequestDto,
   LeaveRequestDto,
+  CorrectAttendanceDto,
+  ApproveLeaveDto,
   Attendance,
   AttendanceStatus,
   AttendanceMatrixResponse,
@@ -86,7 +88,7 @@ export class AttendanceService {
       leaveReason: row.leaveReason || null,
       leaveAttachmentUrl: row.attachmentKey || null,
       lateMinutes: Number(row.lateMinutes || 0),
-      earlyDepartureMinutes: 0,
+      earlyDepartureMinutes: Number(row.earlyDepartureMinutes || 0),
       effectiveWorkingMinutes: workDurationMins,
       isOvertime: overtimeMins > 0,
       overtimeMinutes: overtimeMins,
@@ -164,9 +166,112 @@ export class AttendanceService {
   }
 
   /**
-   * Helper: Calculate working duration and overtime (handles night shifts)
+   * Resolve shift policy using explicit user default_shift (roster) or fallback to WIB hour auto-detection
    */
-  calculateWorkingHours(clockInDate: Date, clockOutDate: Date): { durationMinutes: number; overtimeMinutes: number } {
+  resolveShiftPolicy(
+    user: { division?: string; role?: string; security_rank?: string; default_shift?: string },
+    site: any,
+    clockInDate: Date,
+  ): { shiftName: string; shiftStartTime: string; shiftEndTime: string } {
+    const defaultShift = String(user?.default_shift || 'AUTO').toUpperCase();
+    const isChief =
+      defaultShift === 'CHIEF' ||
+      String(user?.security_rank || '').toUpperCase() === 'CHIEF' ||
+      String(user?.role || '').toUpperCase() === 'CHIEF';
+    const isStaff = defaultShift === 'STAFF' || (defaultShift === 'AUTO' && String(user?.division || '').toUpperCase() === 'STAFF');
+
+    if (isChief) {
+      return {
+        shiftName: 'Shift Chief',
+        shiftStartTime: site?.shift_chief_in || site?.shift_pagi_in || '07:00:00',
+        shiftEndTime: site?.shift_chief_out || site?.shift_pagi_out || '17:00:00',
+      };
+    }
+    if (isStaff) {
+      return {
+        shiftName: 'Shift Staff (08:00 - 17:00)',
+        shiftStartTime: site?.shift_staff_in || '08:00:00',
+        shiftEndTime: site?.shift_staff_out || '17:00:00',
+      };
+    }
+    if (defaultShift === 'PAGI') {
+      return {
+        shiftName: 'Shift Pagi (07:00 - 15:00)',
+        shiftStartTime: site?.shift_pagi_in || '07:00:00',
+        shiftEndTime: site?.shift_pagi_out || '15:00:00',
+      };
+    }
+    if (defaultShift === 'SIANG') {
+      return {
+        shiftName: 'Shift Siang (15:00 - 23:00)',
+        shiftStartTime: site?.shift_siang_in || '15:00:00',
+        shiftEndTime: site?.shift_siang_out || '23:00:00',
+      };
+    }
+    if (defaultShift === 'MALAM') {
+      return {
+        shiftName: 'Shift Malam (23:00 - 07:00)',
+        shiftStartTime: site?.shift_malam_in || '23:00:00',
+        shiftEndTime: site?.shift_malam_out || '07:00:00',
+      };
+    }
+
+    const wibHour = getLocalHour(clockInDate, DEFAULT_TIMEZONE);
+    if (wibHour >= 13 && wibHour < 20) {
+      return {
+        shiftName: 'Shift Siang (15:00 - 23:00)',
+        shiftStartTime: site?.shift_siang_in || '15:00:00',
+        shiftEndTime: site?.shift_siang_out || '23:00:00',
+      };
+    }
+    if (wibHour >= 20 || wibHour < 4) {
+      return {
+        shiftName: 'Shift Malam (23:00 - 07:00)',
+        shiftStartTime: site?.shift_malam_in || '23:00:00',
+        shiftEndTime: site?.shift_malam_out || '07:00:00',
+      };
+    }
+    return {
+      shiftName: 'Shift Pagi (07:00 - 15:00)',
+      shiftStartTime: site?.shift_pagi_in || '07:00:00',
+      shiftEndTime: site?.shift_pagi_out || '15:00:00',
+    };
+  }
+
+  /**
+   * Helper: Calculate early departure minutes against shift end time in WIB
+   */
+  calculateEarlyDepartureMinutes(
+    clockInDate: Date,
+    clockOutDate: Date,
+    shiftStartTimeStr: string,
+    shiftEndTimeStr: string,
+    timeZone: string = DEFAULT_TIMEZONE,
+  ): number {
+    if (!shiftEndTimeStr) return 0;
+    const inDateStr = getLocalDateStr(clockInDate, timeZone);
+    const [startH] = shiftStartTimeStr.split(':').map(Number);
+    const [endH] = shiftEndTimeStr.split(':').map(Number);
+
+    const inHour = getLocalHour(clockInDate, timeZone);
+    const startAnchor = startH >= 20 && inHour < 4 ? shiftDateStr(inDateStr, -1) : inDateStr;
+    const endAnchor = endH <= startH ? shiftDateStr(startAnchor, 1) : startAnchor;
+
+    const shiftEndInstant = buildZonedInstant(endAnchor, shiftEndTimeStr, timeZone);
+    if (clockOutDate.getTime() < shiftEndInstant.getTime()) {
+      return Math.floor((shiftEndInstant.getTime() - clockOutDate.getTime()) / (1000 * 60));
+    }
+    return 0;
+  }
+
+  /**
+   * Helper: Calculate working duration and overtime (respects user working_hours_per_day)
+   */
+  calculateWorkingHours(
+    clockInDate: Date,
+    clockOutDate: Date,
+    standardWorkingHours = 8,
+  ): { durationMinutes: number; overtimeMinutes: number } {
     let diffMs = clockOutDate.getTime() - clockInDate.getTime();
     if (diffMs < 0) {
       // Cross-midnight adjustment
@@ -174,7 +279,7 @@ export class AttendanceService {
     }
 
     const durationMinutes = Math.max(0, Math.floor(diffMs / (1000 * 60)));
-    const standardShiftMinutes = 480; // 8 hours standard
+    const standardShiftMinutes = (Number(standardWorkingHours) || 8) * 60;
     const overtimeMinutes = Math.max(0, durationMinutes - standardShiftMinutes);
 
     return { durationMinutes, overtimeMinutes };
@@ -233,33 +338,17 @@ export class AttendanceService {
     const geofence = await this.db.checkSiteGeofence(dto.siteId, dto.latitude, dto.longitude);
 
     // 3. User & Site details for shift
-    const user = await this.db.queryOne<any>(`SELECT full_name, division, role, security_rank FROM users WHERE id = $1`, [userId]);
+    const user = await this.db.queryOne<any>(`SELECT full_name, division, role, security_rank, default_shift FROM users WHERE id = $1`, [userId]);
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
     const site = await this.db.queryOne<any>(
-      `SELECT name, shift_pagi_in, shift_siang_in, shift_malam_in, shift_staff_in, shift_chief_in, geofence_radius_meters FROM sites WHERE id = $1`,
+      `SELECT name, shift_pagi_in, shift_pagi_out, shift_siang_in, shift_siang_out, shift_malam_in, shift_malam_out, shift_staff_in, shift_staff_out, shift_chief_in, shift_chief_out, geofence_radius_meters FROM sites WHERE id = $1`,
       [dto.siteId],
     );
 
-    const wibHour = getLocalHour(clockInDate, DEFAULT_TIMEZONE);
-
-    let shiftName = 'Shift Pagi (07:00 - 15:00)';
-    let shiftStartTime = site?.shift_pagi_in || '07:00:00';
-    if (String(user.security_rank || '').toUpperCase() === 'CHIEF' || String(user.role || '').toUpperCase() === 'CHIEF') {
-      shiftName = 'Shift Chief';
-      shiftStartTime = site?.shift_chief_in || site?.shift_pagi_in || '07:00:00';
-    } else if (String(user.division).toUpperCase() === 'STAFF') {
-      shiftName = 'Shift Staff (08:00 - 17:00)';
-      shiftStartTime = site?.shift_staff_in || '08:00:00';
-    } else if (wibHour >= 13 && wibHour < 20) {
-      shiftName = 'Shift Siang (15:00 - 23:00)';
-      shiftStartTime = site?.shift_siang_in || '15:00:00';
-    } else if (wibHour >= 20 || wibHour < 4) {
-      shiftName = 'Shift Malam (23:00 - 07:00)';
-      shiftStartTime = site?.shift_malam_in || '23:00:00';
-    }
+    const { shiftName, shiftStartTime } = this.resolveShiftPolicy(user, site, clockInDate);
 
     const lateMinutes = this.calculateLateMinutes(clockInDate, shiftStartTime, 15, shiftName);
     const isLate = lateMinutes > 0;
@@ -378,7 +467,11 @@ export class AttendanceService {
     const existing = await this.db.queryOne<any>(
       `
       SELECT 
-        a.*, u.full_name, u.division, s.name as site_name, s.geofence_radius_meters
+        a.*, u.full_name, u.division, u.role, u.security_rank, u.default_shift, u.working_hours_per_day,
+        s.name as site_name, s.geofence_radius_meters,
+        s.shift_pagi_in, s.shift_pagi_out, s.shift_siang_in, s.shift_siang_out,
+        s.shift_malam_in, s.shift_malam_out, s.shift_staff_in, s.shift_staff_out,
+        s.shift_chief_in, s.shift_chief_out
       FROM attendances a
       JOIN users u ON a.user_id = u.id
       JOIN sites s ON a.site_id = s.id
@@ -423,10 +516,21 @@ export class AttendanceService {
     // Geofence check on clock out
     const geofence = await this.db.checkSiteGeofence(existing.site_id, dto.latitude, dto.longitude);
 
-    // Calculate effective working duration and overtime
+    // Calculate effective working duration, overtime, and early departure
     const clockInDate = new Date(existing.clock_in_at);
     const clockOutDate = dto.deviceTimestamp ? new Date(dto.deviceTimestamp) : new Date();
-    const { durationMinutes, overtimeMinutes } = this.calculateWorkingHours(clockInDate, clockOutDate);
+    const { durationMinutes, overtimeMinutes } = this.calculateWorkingHours(
+      clockInDate,
+      clockOutDate,
+      Number(existing.working_hours_per_day) || 8,
+    );
+    const shiftPolicy = this.resolveShiftPolicy(existing, existing, clockInDate);
+    const earlyDepartureMinutes = this.calculateEarlyDepartureMinutes(
+      clockInDate,
+      clockOutDate,
+      shiftPolicy.shiftStartTime,
+      shiftPolicy.shiftEndTime,
+    );
 
     const photoKey = dto.photoBase64 ? saveBase64Image(dto.photoBase64, 'selfie_out', userId) : null;
 
@@ -440,6 +544,7 @@ export class AttendanceService {
         status_type = 2,
         work_duration_minutes = $6,
         overtime_minutes = $7,
+        early_departure_minutes = $10,
         notes = COALESCE($8, notes)
       WHERE id = $1
       RETURNING 
@@ -451,6 +556,7 @@ export class AttendanceService {
         clock_in_photo_key AS "clockInPhotoUrl",
         clock_in_distance_meters AS "clockInDistanceMeters",
         is_late AS "isLate", late_minutes AS "lateMinutes",
+        COALESCE(early_departure_minutes, 0) AS "earlyDepartureMinutes",
         clock_out_at AS "clockOutTime",
         ST_Y(clock_out_coordinates::geometry) AS "clockOutLatitude",
         ST_X(clock_out_coordinates::geometry) AS "clockOutLongitude",
@@ -471,6 +577,7 @@ export class AttendanceService {
       overtimeMinutes,
       dto.notes || null,
       clockOutDate,
+      earlyDepartureMinutes,
     ]);
 
     const attendance = this.mapRowToAttendance({
@@ -841,6 +948,10 @@ export class AttendanceService {
         u.photo_key AS "userAvatar",
         a.attendance_date AS "date",
         a.status_type AS "statusType",
+        a.shift_name AS "shiftName",
+        COALESCE(a.early_departure_minutes, 0) AS "earlyDepartureMinutes",
+        COALESCE(a.approval_status, 'APPROVED') AS "approvalStatus",
+        a.correction_notes AS "correctionNotes",
         a.clock_in_at AS "clockInTime",
         ST_Y(a.clock_in_coordinates::geometry) AS "clockInLatitude",
         ST_X(a.clock_in_coordinates::geometry) AS "clockInLongitude",
@@ -898,6 +1009,10 @@ export class AttendanceService {
         personilName: r.personilName,
         userAvatar: r.userAvatar || null,
         statusType: Number(r.statusType) || 1,
+        shiftName: r.shiftName || null,
+        approvalStatus: r.approvalStatus || 'APPROVED',
+        correctionNotes: r.correctionNotes || null,
+        earlyDepartureMinutes: Number(r.earlyDepartureMinutes || 0),
         clockInAt: r.clockInTime ? clockInDate.toISOString() : null,
         clockInDateStr: this.formatIndonesianDate(clockInDate),
         clockInTimeStr: isLeave && !r.clockInTime ? '-' : this.formatTime(clockInDate),
@@ -945,6 +1060,10 @@ export class AttendanceService {
         s.name AS "siteName",
         a.attendance_date AS "date",
         a.status_type AS "statusType",
+        a.shift_name AS "shiftName",
+        COALESCE(a.early_departure_minutes, 0) AS "earlyDepartureMinutes",
+        COALESCE(a.approval_status, 'APPROVED') AS "approvalStatus",
+        a.correction_notes AS "correctionNotes",
         a.clock_in_at AS "clockInTime",
         ST_Y(a.clock_in_coordinates::geometry) AS "clockInLatitude",
         ST_X(a.clock_in_coordinates::geometry) AS "clockInLongitude",
@@ -1024,6 +1143,9 @@ export class AttendanceService {
       siteName: row.siteName,
       division: row.division,
       userAvatar: row.userAvatar || null,
+      shiftName: row.shiftName || null,
+      approvalStatus: row.approvalStatus || 'APPROVED',
+      correctionNotes: row.correctionNotes || null,
       clockInAt: clockInDate ? clockInDate.toISOString() : null,
       clockOutAt: clockOutDate ? clockOutDate.toISOString() : null,
       clockInDateFull,
@@ -1077,6 +1199,126 @@ export class AttendanceService {
       division: r.division,
       siteName: r.siteName,
     }));
+  }
+
+  /**
+   * SOP-05: Supervisor/HR Attendance Correction (recalculates late_minutes, duration, overtime, early_departure)
+   */
+  async correctAttendance(id: string, adminUserId: string, dto: CorrectAttendanceDto): Promise<Attendance> {
+    const existing = await this.db.queryOne<any>(
+      `SELECT a.*, u.division, u.role, u.security_rank, u.default_shift, u.working_hours_per_day,
+              s.geofence_radius_meters, s.shift_pagi_in, s.shift_pagi_out,
+              s.shift_siang_in, s.shift_siang_out, s.shift_malam_in, s.shift_malam_out,
+              s.shift_staff_in, s.shift_staff_out, s.shift_chief_in, s.shift_chief_out
+       FROM attendances a
+       JOIN users u ON a.user_id = u.id
+       JOIN sites s ON a.site_id = s.id
+       WHERE a.id = $1`,
+      [id],
+    );
+    if (!existing) {
+      throw new NotFoundException(`Data absensi dengan ID ${id} tidak ditemukan`);
+    }
+
+    const newClockIn = dto.clockInAt !== undefined
+      ? (dto.clockInAt ? new Date(dto.clockInAt) : null)
+      : (existing.clock_in_at ? new Date(existing.clock_in_at) : null);
+    const newClockOut = dto.clockOutAt !== undefined
+      ? (dto.clockOutAt ? new Date(dto.clockOutAt) : null)
+      : (existing.clock_out_at ? new Date(existing.clock_out_at) : null);
+
+    const policy = newClockIn
+      ? this.resolveShiftPolicy(existing, existing, newClockIn)
+      : { shiftName: existing.shift_name || 'Shift Pagi (07:00 - 15:00)', shiftStartTime: existing.shift_pagi_in || '07:00:00', shiftEndTime: existing.shift_pagi_out || '15:00:00' };
+    const shiftName = dto.shiftName || policy.shiftName;
+
+    const lateMinutes = newClockIn
+      ? this.calculateLateMinutes(newClockIn, policy.shiftStartTime, 15, shiftName)
+      : 0;
+    const isLate = lateMinutes > 0;
+
+    let durationMinutes = Number(existing.work_duration_minutes || 0);
+    let overtimeMinutes = Number(existing.overtime_minutes || 0);
+    let earlyDepartureMinutes = Number(existing.early_departure_minutes || 0);
+    if (newClockIn && newClockOut) {
+      const calc = this.calculateWorkingHours(newClockIn, newClockOut, Number(existing.working_hours_per_day) || 8);
+      durationMinutes = calc.durationMinutes;
+      overtimeMinutes = calc.overtimeMinutes;
+      earlyDepartureMinutes = this.calculateEarlyDepartureMinutes(
+        newClockIn,
+        newClockOut,
+        policy.shiftStartTime,
+        policy.shiftEndTime,
+      );
+    }
+
+    const statusType = dto.statusType ?? (newClockOut ? 2 : (newClockIn ? 1 : existing.status_type));
+
+    const updated = await this.db.queryOne<any>(
+      `UPDATE attendances
+       SET clock_in_at = $2,
+           clock_out_at = $3,
+           shift_name = $4,
+           status_type = $5,
+           is_late = $6,
+           late_minutes = $7,
+           work_duration_minutes = $8,
+           overtime_minutes = $9,
+           early_departure_minutes = $10,
+           approval_status = 'APPROVED',
+           corrected_by = $11,
+           corrected_at = NOW(),
+           correction_notes = $12
+       WHERE id = $1
+       RETURNING id, user_id AS "userId", site_id AS "siteId", attendance_date AS "date",
+         status_type AS "statusType", shift_name AS "shiftName",
+         clock_in_at AS "clockInTime", clock_out_at AS "clockOutTime",
+         clock_in_distance_meters AS "clockInDistanceMeters", clock_out_distance_meters AS "clockOutDistanceMeters",
+         is_late AS "isLate", late_minutes AS "lateMinutes",
+         early_departure_minutes AS "earlyDepartureMinutes",
+         work_duration_minutes AS "workDurationMinutes", overtime_minutes AS "overtimeMinutes",
+         reason AS "leaveReason", notes, created_at AS "createdAt"`,
+      [
+        id,
+        newClockIn,
+        newClockOut,
+        shiftName,
+        statusType,
+        isLate,
+        lateMinutes,
+        durationMinutes,
+        overtimeMinutes,
+        earlyDepartureMinutes,
+        adminUserId,
+        dto.correctionNotes,
+      ],
+    );
+
+    return this.mapRowToAttendance({
+      ...updated,
+      division: existing.division,
+      geofenceRadiusMeters: existing.geofence_radius_meters || 100,
+    });
+  }
+
+  /**
+   * SOP-05: Supervisor/HR Leave Approval
+   */
+  async approveLeave(id: string, adminUserId: string, dto: ApproveLeaveDto): Promise<{ id: string; approvalStatus: string }> {
+    const updated = await this.db.queryOne<any>(
+      `UPDATE attendances
+       SET approval_status = $2,
+           corrected_by = $3,
+           corrected_at = NOW(),
+           correction_notes = COALESCE($4, correction_notes)
+       WHERE id = $1
+       RETURNING id, approval_status AS "approvalStatus"`,
+      [id, dto.approvalStatus, adminUserId, dto.correctionNotes || null],
+    );
+    if (!updated) {
+      throw new NotFoundException(`Data izin/absensi dengan ID ${id} tidak ditemukan`);
+    }
+    return updated;
   }
 }
 

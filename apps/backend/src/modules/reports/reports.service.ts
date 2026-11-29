@@ -132,6 +132,7 @@ export class ReportsService {
         COALESCE(u.potongan_bpjs, 150000) as "potonganBpjs",
         COALESCE(u.potongan_alpa, 100000) as "potonganAlpa",
         COALESCE(u.potongan_lupa_absen, 50000) as "potonganLupaAbsen",
+        COALESCE(u.potongan_terlambat_per_menit, 0) as "potonganTerlambatPerMenit",
         COALESCE(s.name, 'Site Proyek Demo') as "siteName"
       FROM users u
       LEFT JOIN user_site_assignments usa ON u.id = usa.user_id
@@ -160,7 +161,9 @@ export class ReportsService {
         a.user_id as "userId",
         to_char(a.attendance_date, 'YYYY-MM-DD') as "date",
         a.status_type as "statusType",
-        COALESCE(a.overtime_minutes, 0) as "overtimeMinutes"
+        COALESCE(a.overtime_minutes, 0) as "overtimeMinutes",
+        COALESCE(a.late_minutes, 0) as "lateMinutes",
+        COALESCE(a.approval_status, 'APPROVED') as "approvalStatus"
       FROM attendances a
       WHERE a.attendance_date >= $1 AND a.attendance_date <= $2
     `;
@@ -177,20 +180,28 @@ export class ReportsService {
       let hadirCount = 0;
       let lupaAbsenCount = 0;
       let izinCount = 0;
+      let alpaCount = 0;
+      let totalLateMinutes = 0;
       let totalOvertimeHours = 0;
 
       for (const r of records) {
         if (r.statusType === 2) {
           hadirCount++;
           totalOvertimeHours += Number(r.overtimeMinutes) / 60;
+          totalLateMinutes += Number(r.lateMinutes || 0);
         } else if (r.statusType === 1) {
+          totalLateMinutes += Number(r.lateMinutes || 0);
           if (r.date < todayStr) {
             lupaAbsenCount++;
           } else {
             hadirCount++;
           }
         } else if (r.statusType === 3) {
-          izinCount++;
+          if (r.approvalStatus === 'REJECTED') {
+            alpaCount++;
+          } else {
+            izinCount++;
+          }
         }
       }
 
@@ -206,8 +217,10 @@ export class ReportsService {
       const lemburNominal = Math.round(totalOvertimeHours * lemburRate);
       const potonganLupa = lupaAbsenCount * Number(u.potonganLupaAbsen || 0);
       const potonganBpjs = Number(u.potonganBpjs || 0);
-      const potonganIzin = izinCount * Number(u.potonganAlpa || 0);
-      const totalPotongan = potonganLupa + potonganBpjs + potonganIzin;
+      const potonganAlpaNominal = alpaCount * Number(u.potonganAlpa || 0);
+      const potonganIzin = 0; // Izin/Sakit disetujui tidak dipotong sebagai Alpa
+      const potonganTerlambat = Math.round(totalLateMinutes * Number(u.potonganTerlambatPerMenit || 0));
+      const totalPotongan = potonganLupa + potonganBpjs + potonganAlpaNominal + potonganTerlambat;
       const gajiKotor = gajiPokok + tunjangan + lemburNominal;
       const gajiDiterima = Math.max(0, gajiKotor - totalPotongan);
       const lemburDisplay = Math.round(totalOvertimeHours * 10) / 10;
@@ -224,7 +237,8 @@ export class ReportsService {
         hadirCount,
         lupaAbsenCount,
         izinCount,
-        alpaCount: 0,
+        alpaCount,
+        totalLateMinutes,
         lemburHours: lemburDisplay,
         totalLembur: lemburDisplay,
         gajiPokok,
@@ -232,8 +246,9 @@ export class ReportsService {
         lemburNominal,
         totalGajiLembur: lemburNominal,
         potonganBpjs,
-        potonganAlpa: potonganIzin,
+        potonganAlpa: potonganAlpaNominal,
         potonganIzin,
+        potonganTerlambat,
         potonganLupaAbsen: potonganLupa,
         totalPotLupa: potonganLupa,
         totalPotIzin: potonganIzin,
@@ -547,6 +562,7 @@ export class ReportsService {
         a.clock_in_distance_meters,
         a.is_late,
         a.late_minutes,
+        COALESCE(a.early_departure_minutes, 0) as early_departure_minutes,
         a.clock_out_at,
         to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') as clock_out_time,
         a.clock_out_photo_key,
@@ -592,6 +608,10 @@ export class ReportsService {
       if (r.is_late) {
         terlambatCount++;
         terlambatMenit += (r.late_minutes || 0);
+      }
+      if ((r.early_departure_minutes || 0) > 0) {
+        pulangAwalCount++;
+        pulangAwalMenit += Number(r.early_departure_minutes || 0);
       }
 
       let absenMasuk = '-';

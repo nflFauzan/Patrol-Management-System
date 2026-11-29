@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Query, Param, UseGuards } from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -10,6 +10,8 @@ import {
   ClockInRequestDto, 
   ClockOutRequestDto, 
   LeaveRequestDto, 
+  CorrectAttendanceDto,
+  ApproveLeaveDto,
   Attendance, 
   AttendanceMatrixResponse,
   AttendanceRecordsResponse,
@@ -106,5 +108,25 @@ export class AttendanceController {
     @Body() dto: LeaveRequestDto,
   ): Promise<Attendance> {
     return this.attendanceService.leaveRequest(user.id, dto);
+  }
+
+  @Patch(':id/correct')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
+  async correctAttendance(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+    @Body() dto: CorrectAttendanceDto,
+  ): Promise<Attendance> {
+    return this.attendanceService.correctAttendance(id, user.id, dto);
+  }
+
+  @Patch(':id/approval')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
+  async approveLeave(
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+    @Body() dto: ApproveLeaveDto,
+  ): Promise<{ id: string; approvalStatus: string }> {
+    return this.attendanceService.approveLeave(id, user.id, dto);
   }
 }

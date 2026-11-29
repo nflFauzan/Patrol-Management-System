@@ -521,5 +521,69 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
       expect(res.data[0].isLupaAbsenPulang).toBe(false);
       expect(res.data[0].clockInTimeStr).toBe('-');
     });
+
+    it('TC-SOP-01/04: resolveShiftPolicy locks user with default_shift=PAGI even at 13:05 WIB', () => {
+      const clockInAt1305Wib = new Date('2026-11-29T06:05:00.000Z'); // 13:05 WIB
+      const policy = service.resolveShiftPolicy(
+        { division: 'SECURITY', default_shift: 'PAGI' },
+        { shift_pagi_in: '07:00:00', shift_pagi_out: '15:00:00', shift_siang_in: '15:00:00' },
+        clockInAt1305Wib,
+      );
+      expect(policy.shiftName).toBe('Shift Pagi (07:00 - 15:00)');
+      expect(service.calculateLateMinutes(clockInAt1305Wib, policy.shiftStartTime, 15, policy.shiftName)).toBe(350);
+    });
+
+    it('TC-SOP-02: calculateWorkingHours respects working_hours_per_day=9 and calculateEarlyDepartureMinutes detects early out', () => {
+      const inAt = new Date('2026-11-29T01:00:00.000Z'); // 08:00 WIB
+      const outAt = new Date('2026-11-29T10:00:00.000Z'); // 17:00 WIB (9 hours)
+      const calc = service.calculateWorkingHours(inAt, outAt, 9);
+      expect(calc.durationMinutes).toBe(540);
+      expect(calc.overtimeMinutes).toBe(0);
+
+      const earlyOut = new Date('2026-11-29T09:30:00.000Z'); // 16:30 WIB (30m before 17:00)
+      expect(service.calculateEarlyDepartureMinutes(inAt, earlyOut, '08:00:00', '17:00:00')).toBe(30);
+    });
+
+    it('TC-SOP-05: correctAttendance recalculates late_minutes and duration in WIB', async () => {
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 'att-corr-1',
+          user_id: 'usr-1',
+          site_id: 'site-1',
+          division: 'CLEANING',
+          default_shift: 'PAGI',
+          working_hours_per_day: 8,
+          geofence_radius_meters: 100,
+          shift_pagi_in: '07:00:00',
+          shift_pagi_out: '15:00:00',
+          clock_in_at: '2026-11-29T05:58:00.916Z',
+          clock_out_at: null,
+          status_type: 1,
+        })
+        .mockResolvedValueOnce({
+          id: 'att-corr-1',
+          userId: 'usr-1',
+          siteId: 'site-1',
+          date: '2026-11-29',
+          statusType: 2,
+          shiftName: 'Shift Pagi (07:00 - 15:00)',
+          clockInTime: '2026-11-29T00:00:00.000Z',
+          clockOutTime: '2026-11-29T08:00:00.000Z',
+          isLate: false,
+          lateMinutes: 0,
+          earlyDepartureMinutes: 0,
+          workDurationMinutes: 480,
+          overtimeMinutes: 0,
+        });
+
+      const res = await service.correctAttendance('att-corr-1', 'admin-1', {
+        clockInAt: '2026-11-29T07:00:00+07:00',
+        clockOutAt: '2026-11-29T15:00:00+07:00',
+        correctionNotes: 'Koreksi lupa absen pulang',
+      });
+      expect(res.status).toBe(AttendanceStatus.OUT);
+      expect(res.lateMinutes).toBe(0);
+      expect(res.effectiveWorkingMinutes).toBe(480);
+    });
   });
 });

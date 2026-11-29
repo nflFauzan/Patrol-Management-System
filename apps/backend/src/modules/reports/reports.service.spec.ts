@@ -177,19 +177,19 @@ describe('ReportsService (Laporan Security Chief & Parity)', () => {
       expect(row.izinCount).toBe(1);
       expect(row.lemburHours).toBe(2);
 
-      // Verifikasi finansial
+      // Verifikasi finansial (SOP-03: Izin disetujui tidak dipotong sebagai Alpa)
       // lembur = 2 jam * 45.000 = 90.000
       expect(row.lemburNominal).toBe(90000);
       // pot_lupa = 1 * 50.000 = 50.000
       expect(row.totalPotLupa).toBe(50000);
-      // pot_izin = 1 * 130.000 = 130.000
-      expect(row.totalPotIzin).toBe(130000);
+      // pot_izin = 0 (izin disetujui bebas potongan alpa)
+      expect(row.totalPotIzin).toBe(0);
       // pot_bpjs = 210.000
       expect(row.potonganBpjs).toBe(210000);
-      // totalPotongan = 50.000 + 130.000 + 210.000 = 390.000
-      expect(row.totalPotongan).toBe(390000);
-      // total_gaji = 5.200.000 (gapok) + 450.000 (tunjangan) + 90.000 (lembur) - 390.000 = 5.350.000
-      expect(row.gajiDiterima).toBe(5350000);
+      // totalPotongan = 50.000 + 0 + 210.000 = 260.000
+      expect(row.totalPotongan).toBe(260000);
+      // total_gaji = 5.200.000 (gapok) + 450.000 (tunjangan) + 90.000 (lembur) - 260.000 = 5.480.000
+      expect(row.gajiDiterima).toBe(5480000);
 
       // Verifikasi 100% Parity aliases
       expect(row.nama_anggota).toBe('Andi Rahman');
@@ -200,7 +200,7 @@ describe('ReportsService (Laporan Security Chief & Parity)', () => {
       expect(row.total_hadir).toBe('1');
       expect(row.total_lupa_absen).toBe('1');
       expect(row.total_izin).toBe('1');
-      expect(row.total_gaji).toBe(5350000);
+      expect(row.total_gaji).toBe(5480000);
     });
   });
 
