@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, LocateFixed } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 
 interface AreaLeafletMapProps {
@@ -35,6 +35,7 @@ export default function AreaLeafletMap({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -238,12 +239,50 @@ export default function AreaLeafletMap({
     setSearchQuery(item.display_name);
   };
 
+  // Use browser Geolocation API to pick current user coordinates
+  const handleUseCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setSearchError('Browser tidak mendukung deteksi lokasi GPS.');
+      setShowSearchResults(true);
+      return;
+    }
+
+    setIsLocating(true);
+    setSearchError(null);
+    setShowSearchResults(false);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = parseFloat(position.coords.latitude.toFixed(6));
+        const lng = parseFloat(position.coords.longitude.toFixed(6));
+        onChangeLocation(lat, lng);
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.setView([lat, lng], 17);
+        }
+        setIsLocating(false);
+      },
+      (err) => {
+        setIsLocating(false);
+        const msg =
+          err.code === err.PERMISSION_DENIED
+            ? 'Izin akses lokasi ditolak oleh browser. Aktifkan izin lokasi lalu coba lagi.'
+            : err.code === err.TIMEOUT
+              ? 'Waktu deteksi lokasi GPS habis. Pastikan sinyal GPS/Wi-Fi aktif.'
+              : 'Gagal mendeteksi lokasi saat ini. Silakan klik langsung pada peta.';
+        setSearchError(msg);
+        setSearchResults([]);
+        setShowSearchResults(true);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  };
+
   return (
     <div className="relative w-full">
       {/* Search Bar (div instead of nested form to prevent full-page reload) */}
       <div className="mb-2 relative z-20">
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+          <div className="relative flex-1 min-w-[180px]">
             <input
               type="text"
               value={searchQuery}
@@ -256,18 +295,33 @@ export default function AreaLeafletMap({
                 }
               }}
               placeholder="Cari lokasi berdasarkan nama kota, gedung, atau jalan..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1769aa] focus:border-transparent bg-white shadow-xs"
+              className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 bg-white/90 backdrop-blur-sm shadow-xs"
             />
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
           </div>
           <button
             type="button"
             onClick={handleSearch}
             disabled={isSearching}
-            className="px-3 py-1.5 bg-[#1769aa] hover:bg-[#104b7a] disabled:opacity-60 text-white text-xs font-semibold rounded-lg flex items-center gap-1 transition cursor-pointer"
+            className="px-3.5 py-2 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-xs"
           >
             {isSearching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
             <span>Cari</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            disabled={isLocating}
+            title="Gunakan lokasi GPS saya saat ini"
+            aria-label="Pilih lokasi saya saat ini"
+            className="px-3.5 py-2 bg-white/85 hover:bg-white disabled:opacity-60 text-slate-700 hover:text-sky-700 border border-slate-200/90 hover:border-sky-300 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition cursor-pointer shadow-xs backdrop-blur-sm whitespace-nowrap"
+          >
+            {isLocating ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
+            ) : (
+              <LocateFixed className="w-3.5 h-3.5 text-sky-600" />
+            )}
+            <span>Lokasi Saya</span>
           </button>
         </div>
 
