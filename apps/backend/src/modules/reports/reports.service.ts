@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import {
+  DEFAULT_TIMEZONE,
+  getLocalDateStr,
+  buildZonedInstant,
+  formatIndonesianDate,
+} from '../../common/utils/timezone.util';
 
 @Injectable()
 export class ReportsService {
@@ -17,9 +23,9 @@ export class ReportsService {
         u.nik, u.full_name AS "fullName", u.division, u.role,
         s.name AS "siteName",
         a.shift_name AS "shiftName",
-        to_char(a.clock_in_at, 'HH24:MI:SS') AS "clockInTime",
+        to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS "clockInTime",
         a.clock_in_distance_meters AS "clockInDistanceMeters",
-        to_char(a.clock_out_at, 'HH24:MI:SS') AS "clockOutTime",
+        to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') AS "clockOutTime",
         a.clock_out_distance_meters AS "clockOutDistanceMeters",
         a.late_minutes AS "lateMinutes",
         a.work_duration_minutes AS "workDurationMinutes",
@@ -109,12 +115,13 @@ export class ReportsService {
    * 100% Parity with patroli.site: Laporan Gaji Personil & Rekap Absensi
    */
   async getPayrollSummary(query: { month?: number; year?: number; siteId?: string; division?: string }): Promise<any[]> {
-    const targetMonth = query.month || new Date().getMonth() + 1;
-    const targetYear = query.year || new Date().getFullYear();
+    const todayStr = getLocalDateStr(new Date(), DEFAULT_TIMEZONE);
+    const [wibYear, wibMonth] = todayStr.split('-').map(Number);
+    const targetMonth = query.month || wibMonth;
+    const targetYear = query.year || wibYear;
     const startDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-01`;
     const totalDays = new Date(targetYear, targetMonth, 0).getDate();
     const endDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
-    const todayStr = new Date().toISOString().slice(0, 10);
 
     let usersSql = `
       SELECT DISTINCT 
@@ -135,7 +142,7 @@ export class ReportsService {
     let pIdx = 1;
 
     if (query.siteId) {
-      usersSql += ` AND (usa.site_id = $${pIdx} OR u.site_id = $${pIdx})`;
+      usersSql += ` AND usa.site_id = $${pIdx}`;
       userParams.push(query.siteId);
       pIdx++;
     }
@@ -535,13 +542,13 @@ export class ReportsService {
         a.status_type,
         a.shift_name,
         a.clock_in_at,
-        to_char(a.clock_in_at, 'HH24:MI:SS') as clock_in_time,
+        to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') as clock_in_time,
         a.clock_in_photo_key,
         a.clock_in_distance_meters,
         a.is_late,
         a.late_minutes,
         a.clock_out_at,
-        to_char(a.clock_out_at, 'HH24:MI:SS') as clock_out_time,
+        to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') as clock_out_time,
         a.clock_out_photo_key,
         a.work_duration_minutes,
         a.notes,
@@ -569,13 +576,12 @@ export class ReportsService {
     let pulangAwalCount = 0;
     let pulangAwalMenit = 0;
 
-    const daysId = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const monthsId = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
     const records = rows.map((r, idx) => {
-      const attDate = new Date(r.attendance_date);
-      const dayName = daysId[attDate.getDay()] || 'Senin';
-      const formattedDateStr = `${dayName}, ${attDate.getDate().toString().padStart(2, '0')} ${monthsId[attDate.getMonth()]} ${attDate.getFullYear()}`;
+      const attInstant = r.date_str
+        ? buildZonedInstant(r.date_str, '00:00:00', DEFAULT_TIMEZONE)
+        : new Date(r.attendance_date);
+      const formattedDateStr = formatIndonesianDate(attInstant, DEFAULT_TIMEZONE, true);
+      const dayName = formattedDateStr.split(',')[0] || 'Senin';
 
       const hasClockIn = Boolean(r.clock_in_at);
       const hasClockOut = Boolean(r.clock_out_at);
@@ -599,9 +605,8 @@ export class ReportsService {
 
       let absenPulang = 'Belum Absen Pulang';
       if (r.clock_out_at) {
-        const outDate = new Date(r.clock_out_at);
-        const outDay = daysId[outDate.getDay()];
-        absenPulang = `${outDay}, ${outDate.getDate().toString().padStart(2, '0')} ${monthsId[outDate.getMonth()]} ${outDate.getFullYear()} | ${r.clock_out_time}`;
+        const outFormatted = formatIndonesianDate(new Date(r.clock_out_at), DEFAULT_TIMEZONE, true);
+        absenPulang = `${outFormatted} | ${r.clock_out_time}`;
       }
 
       let totalJamEfektif = '-';
@@ -661,13 +666,13 @@ export class ReportsService {
         u.division,
         a.attendance_date,
         to_char(a.attendance_date, 'YYYY-MM-DD') as date_str,
-        to_char(a.clock_in_at, 'HH24:MI:SS') as clock_in_time,
+        to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') as clock_in_time,
         a.clock_in_at,
         a.clock_in_photo_key,
         a.clock_in_distance_meters,
         a.is_late,
         a.late_minutes,
-        to_char(a.clock_out_at, 'HH24:MI:SS') as clock_out_time,
+        to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI:SS') as clock_out_time,
         a.clock_out_at,
         a.clock_out_photo_key,
         a.work_duration_minutes,
@@ -703,13 +708,11 @@ export class ReportsService {
     sql += ` ORDER BY a.attendance_date DESC, u.full_name ASC`;
     const rows = await this.db.query<any>(sql, params);
 
-    const daysId = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const monthsId = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
     const records = rows.map((r, index) => {
-      const attDate = new Date(r.attendance_date);
-      const dayName = daysId[attDate.getDay()] || 'Senin';
-      const formattedDateStr = `${dayName}, ${attDate.getDate().toString().padStart(2, '0')} ${monthsId[attDate.getMonth()]} ${attDate.getFullYear()}`;
+      const attInstant = r.date_str
+        ? buildZonedInstant(r.date_str, '00:00:00', DEFAULT_TIMEZONE)
+        : new Date(r.attendance_date);
+      const formattedDateStr = formatIndonesianDate(attInstant, DEFAULT_TIMEZONE, true);
 
       let absenMasuk = '-';
       if (r.clock_in_at) {
@@ -722,9 +725,8 @@ export class ReportsService {
 
       let absenPulang = 'Belum Absen Pulang';
       if (r.clock_out_at) {
-        const outDate = new Date(r.clock_out_at);
-        const outDay = daysId[outDate.getDay()];
-        absenPulang = `${outDay}, ${outDate.getDate().toString().padStart(2, '0')} ${monthsId[outDate.getMonth()]} ${outDate.getFullYear()} | ${r.clock_out_time}`;
+        const outFormatted = formatIndonesianDate(new Date(r.clock_out_at), DEFAULT_TIMEZONE, true);
+        absenPulang = `${outFormatted} | ${r.clock_out_time}`;
       }
 
       let totalJamEfektif = '-';

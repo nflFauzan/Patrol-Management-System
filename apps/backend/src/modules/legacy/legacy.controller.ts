@@ -287,8 +287,8 @@ export class LegacyController {
     const rows = await this.db.query<any>(
       `SELECT 
          a.id,
-         to_char(a.clock_in_at, 'Day, DD Mon YYYY | HH24:MI:SS') AS clock_in_str,
-         to_char(a.clock_out_at, 'Day, DD Mon YYYY | HH24:MI:SS') AS clock_out_str,
+         to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'Day, DD Mon YYYY | HH24:MI:SS') AS clock_in_str,
+         to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'Day, DD Mon YYYY | HH24:MI:SS') AS clock_out_str,
          a.status_type,
          a.reason,
          a.notes

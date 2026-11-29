@@ -129,13 +129,13 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
 
   describe('HRIS Calculation Formulas (Late & Overtime Math)', () => {
     it('TC-ATT-03: should calculate 0 late minutes when arriving within grace period (15 mins)', () => {
-      const checkInTime = new Date('2026-10-12T07:12:00'); // 12 minutes after 07:00
+      const checkInTime = new Date('2026-10-12T07:12:00+07:00'); // 12 minutes after 07:00 WIB
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(0);
     });
 
     it('TC-ATT-04: should calculate late minutes exceeding grace period (35 mins late - 15 = 20 mins)', () => {
-      const checkInTime = new Date('2026-10-12T07:35:00'); // 35 minutes after 07:00
+      const checkInTime = new Date('2026-10-12T07:35:00+07:00'); // 35 minutes after 07:00 WIB
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(20);
     });
@@ -238,25 +238,25 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
 
   describe('TC-ATT-13: calculateLateMinutes grace period boundary', () => {
     it('TC-ATT-13a: arriving exactly at grace period boundary (15 mins) → 0 late minutes', () => {
-      const checkInTime = new Date('2026-10-12T07:15:00'); // exactly 15 mins late
+      const checkInTime = new Date('2026-10-12T07:15:00+07:00'); // exactly 15 mins late WIB
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(0);
     });
 
     it('TC-ATT-13b: arriving 1 minute within grace period (14 mins late) → 0 late minutes', () => {
-      const checkInTime = new Date('2026-10-12T07:14:00');
+      const checkInTime = new Date('2026-10-12T07:14:00+07:00');
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(0);
     });
 
     it('TC-ATT-13c: arriving 30 minutes late (> 15 grace) → 15 charged late minutes', () => {
-      const checkInTime = new Date('2026-10-12T07:30:00');
+      const checkInTime = new Date('2026-10-12T07:30:00+07:00');
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(15);
     });
 
     it('TC-ATT-13d: arriving on time → 0 late minutes', () => {
-      const checkInTime = new Date('2026-10-12T07:00:00');
+      const checkInTime = new Date('2026-10-12T07:00:00+07:00');
       const lateMins = service.calculateLateMinutes(checkInTime, '07:00:00', 15);
       expect(lateMins).toBe(0);
     });
@@ -402,6 +402,124 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
       expect(options.length).toBe(1);
       expect(options[0].name).toBe('budi satpam test');
       expect(options[0].division).toBe('Security');
+    });
+  });
+
+  describe('Audit Remediation: WIB Timezone, Late Calculation, Idempotency & Leave Safety', () => {
+    it('TC-AUDIT-01: Akmal 12:58 WIB (05:58:00.916Z) formats as 12:58:00 WIB in getAttendanceRecords and getAttendanceDetail', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({ total: '1' });
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'bec25056-41d1-42fe-8cfe-ec17a409affa',
+          userId: 'a0000000-0000-0000-0000-000000000007',
+          siteId: '11111111-1111-1111-1111-111111111111',
+          siteName: 'Kantor Pusat & Operasional Bogor',
+          personilName: 'Akmal Subagja',
+          division: 'CLEANING',
+          userAvatar: null,
+          date: '2026-11-29',
+          statusType: 2,
+          clockInTime: '2026-11-29T05:58:00.916Z',
+          clockOutTime: '2026-11-29T05:59:18.301Z',
+          isLate: true,
+          lateMinutes: 343,
+          geofenceRadiusMeters: 100,
+          clockInDistanceMeters: 5070,
+          clockOutDistanceMeters: 5070,
+        },
+      ]);
+
+      const res = await service.getAttendanceRecords({ search: 'akmal', startDate: '2026-11-29', endDate: '2026-11-29' });
+      expect(res.data[0].clockInDateStr).toBe('Minggu, 29 Nov 2026');
+      expect(res.data[0].clockInTimeStr).toBe('12:58:00');
+      expect(res.data[0].clockOutTimeStr).toBe('12:59:18');
+      expect(res.data[0].clockInAt).toBe('2026-11-29T05:58:00.916Z');
+
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'bec25056-41d1-42fe-8cfe-ec17a409affa',
+        userId: 'a0000000-0000-0000-0000-000000000007',
+        personilName: 'Akmal Subagja',
+        siteName: 'Kantor Pusat & Operasional Bogor',
+        division: 'CLEANING',
+        date: '2026-11-29',
+        statusType: 2,
+        clockInTime: '2026-11-29T05:58:00.916Z',
+        clockOutTime: '2026-11-29T05:59:18.301Z',
+      });
+      const detail = await service.getAttendanceDetail('bec25056-41d1-42fe-8cfe-ec17a409affa');
+      expect(detail.clockInDateFull).toBe('Minggu, 29 Nov 2026 | 12:58:00');
+      expect(detail.clockOutDateFull).toBe('Minggu, 29 Nov 2026 | 12:59:18');
+    });
+
+    it('TC-AUDIT-02: calculateLateMinutes computes 343m for 12:58 WIB on Shift Pagi (07:00) and 50m for 00:05 WIB on Shift Malam (23:00)', () => {
+      const akmalClockIn = new Date('2026-11-29T05:58:00.916Z'); // 12:58 WIB
+      expect(service.calculateLateMinutes(akmalClockIn, '07:00:00', 15, 'Shift Pagi (07:00 - 15:00)')).toBe(343);
+
+      const nightPostMidnight = new Date('2026-11-28T17:05:00.000Z'); // 2026-11-29 00:05 WIB (65m after 23:00 WIB)
+      expect(service.calculateLateMinutes(nightPostMidnight, '23:00:00', 15, 'Shift Malam (23:00 - 07:00)')).toBe(50);
+    });
+
+    it('TC-AUDIT-03: getAttendanceMatrix queries clock_in_at AT TIME ZONE Asia/Jakarta and avoids u.site_id', async () => {
+      (dbMock.query as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+
+      await service.getAttendanceMatrix({ month: '2026-11', siteId: '11111111-1111-1111-1111-111111111111' });
+      const [usersSql] = (dbMock.query as jest.Mock).mock.calls[0];
+      const [attSql] = (dbMock.query as jest.Mock).mock.calls[1];
+      expect(usersSql).not.toContain('u.site_id');
+      expect(attSql).toContain("AT TIME ZONE 'Asia/Jakarta'");
+    });
+
+    it('TC-AUDIT-04: clockOut is idempotent when dto.id is provided on already clocked-out record', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'att-out-1',
+        user_id: 'usr-1',
+        site_id: 'site-1',
+        attendance_date: '2026-11-29',
+        status_type: 2,
+        shift_name: 'Shift Pagi (07:00 - 15:00)',
+        clock_in_at: '2026-11-29T00:00:00Z',
+        clock_out_at: '2026-11-29T08:00:00Z',
+        clock_in_distance_meters: 10,
+        clock_out_distance_meters: 12,
+        work_duration_minutes: 480,
+        overtime_minutes: 0,
+        division: 'SECURITY',
+        geofence_radius_meters: 100,
+      });
+
+      const res = await service.clockOut('usr-1', {
+        id: 'offline-tx-1',
+        attendanceId: 'att-out-1',
+        latitude: -6.2,
+        longitude: 106.8,
+      });
+      expect(res.id).toBe('att-out-1');
+      expect(res.status).toBe(AttendanceStatus.OUT);
+    });
+
+    it('TC-AUDIT-05: leave records (statusType=3) never trigger isLupaAbsenPulang in getAttendanceRecords', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({ total: '1' });
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'leave-1',
+          siteName: 'Kantor Pusat',
+          division: 'SECURITY',
+          personilName: 'Budi',
+          date: '2026-11-01',
+          statusType: 3,
+          clockInTime: null,
+          clockOutTime: null,
+          clockInDistanceMeters: null,
+          clockOutDistanceMeters: null,
+          geofenceRadiusMeters: 100,
+        },
+      ]);
+
+      const res = await service.getAttendanceRecords({});
+      expect(res.data[0].isLupaAbsenPulang).toBe(false);
+      expect(res.data[0].clockInTimeStr).toBe('-');
     });
   });
 });

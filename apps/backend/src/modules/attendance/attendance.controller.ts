@@ -1,9 +1,12 @@
 import { Controller, Get, Post, Body, Query, Param, UseGuards } from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { 
   User, 
+  UserRole,
   ClockInRequestDto, 
   ClockOutRequestDto, 
   LeaveRequestDto, 
@@ -15,7 +18,7 @@ import {
 } from '@patrol/types';
 
 @Controller('attendance')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class AttendanceController {
   constructor(private attendanceService: AttendanceService) {}
 
@@ -33,6 +36,7 @@ export class AttendanceController {
   }
 
   @Get('monitoring-matrix')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getMonitoringMatrix(
     @Query('month') month?: string,
     @Query('siteId') siteId?: string,
@@ -42,11 +46,14 @@ export class AttendanceController {
   }
 
   @Get('records')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getRecords(
     @Query('siteName') siteName?: string,
     @Query('division') division?: string,
     @Query('userName') userName?: string,
     @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ): Promise<AttendanceRecordsResponse> {
@@ -55,12 +62,15 @@ export class AttendanceController {
       division,
       userName,
       search,
+      startDate,
+      endDate,
       page: page ? parseInt(page, 10) : 1,
       limit: limit ? parseInt(limit, 10) : 5,
     });
   }
 
   @Get('personil-options')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getPersonilOptions(
     @Query('siteName') siteName?: string,
     @Query('division') division?: string,
@@ -69,6 +79,7 @@ export class AttendanceController {
   }
 
   @Get(':id/detail')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async getDetail(@Param('id') id: string): Promise<AttendanceDetailResponse> {
     return this.attendanceService.getAttendanceDetail(id);
   }

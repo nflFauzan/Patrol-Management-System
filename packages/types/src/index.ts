@@ -587,6 +587,8 @@ export interface AttendanceFilterDto {
   division?: string;
   userName?: string;
   search?: string;
+  startDate?: string;
+  endDate?: string;
   page?: number;
   limit?: number;
 }
@@ -597,7 +599,9 @@ export interface AttendanceRecordItem {
   division: string;
   personilName: string;
   userAvatar?: string | null;
+  statusType?: number;
   // Clock in info
+  clockInAt?: string | null;
   clockInDateStr: string; // e.g. "Sabtu, 17 Oct 2026"
   clockInTimeStr: string; // e.g. "00:46:13"
   isLate: boolean;
@@ -610,6 +614,7 @@ export interface AttendanceRecordItem {
   // Clock out info
   isClockedOut: boolean;
   isLupaAbsenPulang: boolean;
+  clockOutAt?: string | null;
   clockOutDateStr?: string | null;
   clockOutTimeStr?: string | null;
   clockOutWithinGeofence?: boolean | null;
@@ -643,6 +648,8 @@ export interface AttendanceDetailResponse {
   siteName: string;
   division: string;
   userAvatar?: string | null;
+  clockInAt?: string | null;
+  clockOutAt?: string | null;
   clockInDateFull: string;
   clockOutDateFull: string;
   clockInPhotoUrl?: string | null;

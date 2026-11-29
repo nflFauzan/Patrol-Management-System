@@ -42,8 +42,11 @@ export const AttendanceSemuaDataView: React.FC = () => {
 
   // Search & Pagination state
   const [searchTerm, setSearchTerm] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const [pageLength, setPageLength] = useState<number>(5);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Data & loading state
   const [records, setRecords] = useState<AttendanceRecordItem[]>([]);
@@ -98,10 +101,11 @@ export const AttendanceSemuaDataView: React.FC = () => {
   // Fetch Attendance Records
   useEffect(() => {
     fetchRecords();
-  }, [selectedSiteName, selectedPosisi, selectedPersonil, currentPage, pageLength, searchTerm]);
+  }, [selectedSiteName, selectedPosisi, selectedPersonil, startDate, endDate, currentPage, pageLength, searchTerm]);
 
   const fetchRecords = async () => {
     setIsLoading(true);
+    setFetchError(null);
     const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || '' : '';
 
     const params = new URLSearchParams({
@@ -112,6 +116,8 @@ export const AttendanceSemuaDataView: React.FC = () => {
     if (selectedSiteName) params.append('siteName', selectedSiteName);
     if (selectedPosisi) params.append('division', selectedPosisi);
     if (selectedPersonil) params.append('personilName', selectedPersonil);
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
     if (searchTerm) params.append('search', searchTerm);
 
     try {
@@ -124,78 +130,9 @@ export const AttendanceSemuaDataView: React.FC = () => {
       setRecords(data.data || []);
       setRecordsTotal(data.recordsTotal || 0);
     } catch {
-      // Fallback sample data matching patroli.site records
-      const mockList: AttendanceRecordItem[] = [
-        {
-          id: 'att-1',
-          siteName: 'Area Utama',
-          division: 'SECURITY',
-          personilName: 'Budi Santoso',
-          clockInDateStr: 'Senin, 10 Nov 2025',
-          clockInTimeStr: '06:55:12 WIB',
-          isLate: false,
-          clockInWithinGeofence: true,
-          clockInPhotoUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
-          isClockedOut: true,
-          clockOutDateStr: 'Senin, 10 Nov 2025',
-          clockOutTimeStr: '15:02:44 WIB',
-          clockOutWithinGeofence: true,
-          isLupaAbsenPulang: false,
-        },
-        {
-          id: 'att-2',
-          siteName: 'Area Timur',
-          division: 'CLEANING',
-          personilName: 'Akmal',
-          clockInDateStr: 'Senin, 10 Nov 2025',
-          clockInTimeStr: '07:12:04 WIB',
-          isLate: true,
-          lateText: 'Terlambat 12 Menit',
-          clockInWithinGeofence: true,
-          clockInPhotoUrl: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=150',
-          isClockedOut: false,
-          isLupaAbsenPulang: false,
-        },
-        {
-          id: 'att-3',
-          siteName: 'Pool Armada',
-          division: 'DRIVER',
-          personilName: 'Joko Driver',
-          clockInDateStr: 'Senin, 10 Nov 2025',
-          clockInTimeStr: '06:58:30 WIB',
-          isLate: false,
-          clockInWithinGeofence: true,
-          isClockedOut: true,
-          clockOutDateStr: 'Senin, 10 Nov 2025',
-          clockOutTimeStr: '17:15:10 WIB',
-          clockOutWithinGeofence: true,
-          isLupaAbsenPulang: false,
-        },
-      ];
-
-      let filtered = mockList;
-      if (selectedSiteName) {
-        filtered = filtered.filter((r) => r.siteName.toLowerCase() === selectedSiteName.toLowerCase());
-      }
-      if (selectedPosisi) {
-        filtered = filtered.filter((r) => r.division.toLowerCase() === selectedPosisi.toLowerCase());
-      }
-      if (selectedPersonil) {
-        filtered = filtered.filter((r) => r.personilName.toLowerCase() === selectedPersonil.toLowerCase());
-      }
-      if (searchTerm) {
-        const q = searchTerm.toLowerCase();
-        filtered = filtered.filter(
-          (r) =>
-            r.personilName.toLowerCase().includes(q) ||
-            r.siteName.toLowerCase().includes(q) ||
-            r.division.toLowerCase().includes(q)
-        );
-      }
-
-      setRecordsTotal(filtered.length);
-      const start = (currentPage - 1) * pageLength;
-      setRecords(filtered.slice(start, start + pageLength));
+      setRecords([]);
+      setRecordsTotal(0);
+      setFetchError('Gagal memuat data absensi dari server.');
     } finally {
       setIsLoading(false);
     }
@@ -281,6 +218,48 @@ export const AttendanceSemuaDataView: React.FC = () => {
             placeholder="Cari nama petugas / lokasi..."
             icon={Search}
           />
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-semibold">Dari:</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-slate-50 hover:bg-white text-slate-800 font-semibold rounded-xl px-3 py-1.5 border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-semibold">Sampai:</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-slate-50 hover:bg-white text-slate-800 font-semibold rounded-xl px-3 py-1.5 border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          {(startDate || endDate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStartDate('');
+                setEndDate('');
+                setCurrentPage(1);
+              }}
+              className="text-sky-600 hover:text-sky-700 font-semibold"
+            >
+              Reset Tanggal
+            </button>
+          )}
+          {fetchError && (
+            <span className="text-rose-600 font-semibold ml-auto">{fetchError}</span>
+          )}
         </div>
       </SurfaceCard>
 

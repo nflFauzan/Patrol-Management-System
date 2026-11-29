@@ -312,8 +312,10 @@ export const ExportCenterTab: React.FC = () => {
   const handleCard1Pdf = async () => {
     setLoading1(true);
     try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || '' : '';
       const res = await fetch(
         `/api/v1/reports/export/attendance-personnel?lokasi_area=${encodeURIComponent(area1)}&kategori=${encodeURIComponent(kategori1)}&nama_personil=${encodeURIComponent(personil1)}&dari=${dari1}&sampai=${sampai1}`,
+        { headers: { Authorization: `Bearer ${token}` } },
       );
       if (res.ok) {
         const data = await res.json();
@@ -430,8 +432,10 @@ export const ExportCenterTab: React.FC = () => {
   const handleCard2Pdf = async () => {
     setLoading2(true);
     try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || '' : '';
       const res = await fetch(
         `/api/v1/reports/export/attendance-area?lokasi_area=${encodeURIComponent(area2)}&kategori=${encodeURIComponent(kategori2)}&dari=${dari2}&sampai=${sampai2}`,
+        { headers: { Authorization: `Bearer ${token}` } },
       );
       if (res.ok) {
         const data = await res.json();

@@ -78,7 +78,8 @@ export const AttendanceHistoryPage: React.FC = () => {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
-      }) + ' • ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+        timeZone: 'Asia/Jakarta',
+      }) + ' • ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
     } catch {
       return dateStr;
     }
@@ -121,7 +122,7 @@ export const AttendanceHistoryPage: React.FC = () => {
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-slate-800">
-                      {item.date ? new Date(item.date).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }) : 'Hari Tugas'}
+                      {item.date ? new Date(item.date + 'T00:00:00+07:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'Hari Tugas'}
                     </h3>
                   </div>
                 </div>
@@ -134,14 +135,14 @@ export const AttendanceHistoryPage: React.FC = () => {
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
                   <span className="text-[10px] text-slate-400 block font-medium">Masuk (Clock In)</span>
                   <span className="font-bold text-slate-800 block text-xs mt-0.5">
-                    {item.clockInTime ? new Date(item.clockInTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB' : '-'}
+                    {item.clockInTime ? new Date(item.clockInTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB' : '-'}
                   </span>
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
                   <span className="text-[10px] text-slate-400 block font-medium">Pulang (Clock Out)</span>
                   <span className="font-bold text-slate-800 block text-xs mt-0.5">
-                    {item.clockOutTime ? new Date(item.clockOutTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB' : 'Sedang Dinas'}
+                    {item.clockOutTime ? new Date(item.clockOutTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB' : 'Sedang Dinas'}
                   </span>
                 </div>
               </div>

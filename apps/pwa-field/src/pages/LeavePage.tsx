@@ -8,12 +8,14 @@ import {
   FileText
 } from 'lucide-react';
 import { attendanceApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { AttendanceStatus } from '@patrol/types';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
 import { SkeuomorphicButton } from '../components/ui/SkeuomorphicButton';
 
 export const LeavePage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [alasan, setAlasan] = useState('Sakit');
   const [keterangan, setKeterangan] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -23,10 +25,11 @@ export const LeavePage: React.FC = () => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      const wibDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       await attendanceApi.requestLeave({
-        siteId: '11111111-1111-1111-1111-111111111111',
+        siteId: user?.siteId || '11111111-1111-1111-1111-111111111111',
         status: alasan === 'Sakit' ? AttendanceStatus.SICK : AttendanceStatus.PERMISSION,
-        date: new Date().toISOString().split('T')[0],
+        date: wibDate,
         leaveReason: `${alasan}${keterangan ? ' - ' + keterangan : ''}`,
       });
       setShowSuccessModal(true);

@@ -28,11 +28,19 @@ export class DashboardService {
       ),
       today_attendance AS (
         SELECT DISTINCT user_id FROM attendances
-        WHERE attendance_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date AND status_type IN (1, 2)
+        WHERE attendance_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+          AND status_type IN (1, 2)
+          AND ($1::uuid IS NULL OR site_id = $1::uuid)
       ),
       active_patrol AS (
         SELECT DISTINCT user_id FROM attendances
-        WHERE attendance_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date AND status_type = 1 AND clock_out_at IS NULL
+        WHERE status_type = 1
+          AND clock_out_at IS NULL
+          AND (
+            attendance_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+            OR clock_in_at >= NOW() - INTERVAL '24 hours'
+          )
+          AND ($1::uuid IS NULL OR site_id = $1::uuid)
       ),
       active_checkpoints AS (
         SELECT id, category FROM checkpoints

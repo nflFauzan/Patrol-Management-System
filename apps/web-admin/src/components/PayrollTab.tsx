@@ -19,10 +19,11 @@ export const PayrollTab: React.FC<PayrollTabProps> = ({ selectedSiteId: initialS
   const { sites } = useData();
 
   // State Filters (100% Parity with patroli.site #category, #filter_posisi, #filter_bulan, #filter_tahun)
+  const nowWibParts = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-');
   const [selectedSite, setSelectedSite] = useState<string>('Semua Lokasi');
   const [selectedPosisi, setSelectedPosisi] = useState<string>('Semua Posisi');
-  const [selectedBulan, setSelectedBulan] = useState<string>('10'); // October as default
-  const [selectedTahun, setSelectedTahun] = useState<string>('2026');
+  const [selectedBulan, setSelectedBulan] = useState<string>(String(Number(nowWibParts[1])));
+  const [selectedTahun, setSelectedTahun] = useState<string>(nowWibParts[0]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showEntries, setShowEntries] = useState<number>(10);
 

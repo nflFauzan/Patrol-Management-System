@@ -3,6 +3,16 @@ import { DatabaseService } from '../../database/database.service';
 import { EventsGateway } from '../gateway/events.gateway';
 import { saveBase64Image, normalizePhotoUrl } from '../../common/utils/file-upload.util';
 import {
+  DEFAULT_TIMEZONE,
+  getLocalDateStr,
+  getLocalMonthStr,
+  getLocalHour,
+  shiftDateStr,
+  buildZonedInstant,
+  formatIndonesianDate as formatIdDateWib,
+  formatLocalTime,
+} from '../../common/utils/timezone.util';
+import {
   ClockInRequestDto,
   ClockOutRequestDto,
   LeaveRequestDto,
@@ -59,7 +69,7 @@ export class AttendanceService {
       siteId: row.siteId,
       shiftId: row.shiftName || 'SHIFT_PAGI',
       division: row.division || 'SECURITY',
-      date: typeof row.date === 'string' ? row.date : row.date?.toISOString()?.split('T')[0],
+      date: typeof row.date === 'string' ? row.date : (row.date instanceof Date ? getLocalDateStr(row.date, DEFAULT_TIMEZONE) : ''),
       clockInTime: row.clockInTime || null,
       clockInLatitude: row.clockInLatitude ? Number(row.clockInLatitude) : null,
       clockInLongitude: row.clockInLongitude ? Number(row.clockInLongitude) : null,
@@ -123,12 +133,26 @@ export class AttendanceService {
   }
 
   /**
-   * Helper: Calculate late minutes based on shift time and grace period
+   * Helper: Calculate late minutes based on shift time and grace period in target timezone (WIB)
    */
-  calculateLateMinutes(checkInDate: Date, shiftStartTimeStr: string, gracePeriodMinutes = 15): number {
-    const [hours, mins] = shiftStartTimeStr.split(':').map(Number);
-    const shiftStart = new Date(checkInDate);
-    shiftStart.setHours(hours, mins, 0, 0);
+  calculateLateMinutes(
+    checkInDate: Date,
+    shiftStartTimeStr: string,
+    gracePeriodMinutes = 15,
+    shiftName?: string,
+    timeZone: string = DEFAULT_TIMEZONE,
+  ): number {
+    const checkInDateStr = getLocalDateStr(checkInDate, timeZone);
+    const checkInHour = getLocalHour(checkInDate, timeZone);
+    const [startHour] = shiftStartTimeStr.split(':').map(Number);
+
+    // Night shift crossing midnight: check-in between 00:00-03:59 belongs to previous day's shift start (e.g. 23:00)
+    const isNightShift = Boolean(shiftName?.toLowerCase().includes('malam')) || startHour >= 20;
+    const anchorDateStr = isNightShift && checkInHour < 4
+      ? shiftDateStr(checkInDateStr, -1)
+      : checkInDateStr;
+
+    const shiftStart = buildZonedInstant(anchorDateStr, shiftStartTimeStr, timeZone);
 
     const diffMs = checkInDate.getTime() - shiftStart.getTime();
     const diffMins = Math.floor(diffMs / (1000 * 60));
@@ -189,17 +213,27 @@ export class AttendanceService {
       }
     }
 
-    // 1. Verify not already clocked in today
+    // 1. Verify not already clocked in or on leave today
+    const clockInDate = dto.deviceTimestamp ? new Date(dto.deviceTimestamp) : new Date();
+    const attendanceDateStr = getLocalDateStr(clockInDate, DEFAULT_TIMEZONE);
+
     const existing = await this.getTodayStatus(userId);
     if (existing && existing.clockInTime) {
       throw new BadRequestException('You have already clocked in today');
+    }
+    if (
+      existing &&
+      existing.date === attendanceDateStr &&
+      (existing.status === AttendanceStatus.SICK || existing.status === AttendanceStatus.PERMISSION)
+    ) {
+      throw new BadRequestException('You already have an approved/recorded leave for today');
     }
 
     // 2. PostGIS Geofence Verification
     const geofence = await this.db.checkSiteGeofence(dto.siteId, dto.latitude, dto.longitude);
 
     // 3. User & Site details for shift
-    const user = await this.db.queryOne<any>(`SELECT full_name, division FROM users WHERE id = $1`, [userId]);
+    const user = await this.db.queryOne<any>(`SELECT full_name, division, role, security_rank FROM users WHERE id = $1`, [userId]);
     if (!user) {
       throw new NotFoundException('User not found');
     }
@@ -209,15 +243,14 @@ export class AttendanceService {
       [dto.siteId],
     );
 
-    const clockInDate = dto.deviceTimestamp ? new Date(dto.deviceTimestamp) : new Date();
-    const attendanceDateStr = clockInDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-    const wibHour = Number(
-      new Intl.DateTimeFormat('en-US', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(clockInDate),
-    ) % 24;
+    const wibHour = getLocalHour(clockInDate, DEFAULT_TIMEZONE);
 
     let shiftName = 'Shift Pagi (07:00 - 15:00)';
     let shiftStartTime = site?.shift_pagi_in || '07:00:00';
-    if (String(user.division).toUpperCase() === 'STAFF') {
+    if (String(user.security_rank || '').toUpperCase() === 'CHIEF' || String(user.role || '').toUpperCase() === 'CHIEF') {
+      shiftName = 'Shift Chief';
+      shiftStartTime = site?.shift_chief_in || site?.shift_pagi_in || '07:00:00';
+    } else if (String(user.division).toUpperCase() === 'STAFF') {
       shiftName = 'Shift Staff (08:00 - 17:00)';
       shiftStartTime = site?.shift_staff_in || '08:00:00';
     } else if (wibHour >= 13 && wibHour < 20) {
@@ -228,7 +261,7 @@ export class AttendanceService {
       shiftStartTime = site?.shift_malam_in || '23:00:00';
     }
 
-    const lateMinutes = this.calculateLateMinutes(clockInDate, shiftStartTime, 15);
+    const lateMinutes = this.calculateLateMinutes(clockInDate, shiftStartTime, 15, shiftName);
     const isLate = lateMinutes > 0;
 
     // 4. Save photo key if provided
@@ -359,6 +392,31 @@ export class AttendanceService {
     }
 
     if (existing.clock_out_at) {
+      if (dto.id) {
+        return this.mapRowToAttendance({
+          id: existing.id,
+          userId: existing.user_id,
+          siteId: existing.site_id,
+          date: existing.attendance_date,
+          statusType: existing.status_type,
+          shiftName: existing.shift_name,
+          clockInTime: existing.clock_in_at,
+          clockInPhotoUrl: existing.clock_in_photo_key,
+          clockInDistanceMeters: existing.clock_in_distance_meters,
+          isLate: existing.is_late,
+          lateMinutes: existing.late_minutes,
+          clockOutTime: existing.clock_out_at,
+          clockOutPhotoUrl: existing.clock_out_photo_key,
+          clockOutDistanceMeters: existing.clock_out_distance_meters,
+          workDurationMinutes: existing.work_duration_minutes,
+          overtimeMinutes: existing.overtime_minutes,
+          leaveReason: existing.reason,
+          notes: existing.notes,
+          createdAt: existing.created_at,
+          division: existing.division,
+          geofenceRadiusMeters: existing.geofence_radius_meters,
+        });
+      }
       throw new BadRequestException('You have already clocked out for this attendance record');
     }
 
@@ -438,9 +496,42 @@ export class AttendanceService {
     const user = await this.db.queryOne<any>(`SELECT division FROM users WHERE id = $1`, [userId]);
     if (!user) throw new NotFoundException('User not found');
 
+    if (dto.id) {
+      const existingById = await this.db.queryOne<any>(
+        `SELECT id, user_id AS "userId", site_id AS "siteId", attendance_date AS "date",
+                status_type AS "statusType", shift_name AS "shiftName",
+                reason AS "leaveReason", attachment_key AS "attachmentKey", created_at AS "createdAt"
+         FROM attendances WHERE id = $1`,
+        [dto.id],
+      );
+      if (existingById) {
+        return this.mapRowToAttendance({ ...existingById, division: user.division, geofenceRadiusMeters: 100 });
+      }
+    }
+
+    const existingForDate = await this.db.queryOne<any>(
+      `SELECT id FROM attendances WHERE user_id = $1 AND attendance_date = $2 LIMIT 1`,
+      [userId, dto.date],
+    );
+    if (existingForDate) {
+      throw new BadRequestException('Anda sudah memiliki catatan kehadiran atau izin pada tanggal tersebut');
+    }
+
     const attachmentKey = dto.attachmentBase64 ? saveBase64Image(dto.attachmentBase64, 'leave', userId) : null;
 
-    const sql = `
+    const sql = dto.id
+      ? `
+      INSERT INTO attendances (
+        id, user_id, site_id, attendance_date, status_type, reason, attachment_key
+      )
+      VALUES ($1, $2, $3, $4, 3, $5, $6)
+      RETURNING 
+        id, user_id AS "userId", site_id AS "siteId", attendance_date AS "date",
+        status_type AS "statusType", shift_name AS "shiftName",
+        reason AS "leaveReason", attachment_key AS "attachmentKey",
+        created_at AS "createdAt"
+    `
+      : `
       INSERT INTO attendances (
         user_id, site_id, attendance_date, status_type, reason, attachment_key
       )
@@ -452,13 +543,11 @@ export class AttendanceService {
         created_at AS "createdAt"
     `;
 
-    const row = await this.db.queryOne<any>(sql, [
-      userId,
-      dto.siteId,
-      dto.date,
-      dto.leaveReason,
-      attachmentKey,
-    ]);
+    const params = dto.id
+      ? [dto.id, userId, dto.siteId, dto.date, dto.leaveReason, attachmentKey]
+      : [userId, dto.siteId, dto.date, dto.leaveReason, attachmentKey];
+
+    const row = await this.db.queryOne<any>(sql, params);
 
     return this.mapRowToAttendance({
       ...row,
@@ -471,14 +560,14 @@ export class AttendanceService {
    * 100% Parity with patroli.site: Monitoring Absensi Matriks 1-31 Hari
    */
   async getAttendanceMatrix(query: { month?: string; siteId?: string; division?: string }): Promise<AttendanceMatrixResponse> {
-    const targetMonth = query.month || new Date().toISOString().slice(0, 7); // 'YYYY-MM'
+    const targetMonth = query.month || getLocalMonthStr(new Date(), DEFAULT_TIMEZONE); // 'YYYY-MM'
     const [yearStr, monthStr] = targetMonth.split('-');
     const year = parseInt(yearStr, 10);
     const month = parseInt(monthStr, 10);
     const totalDays = new Date(year, month, 0).getDate();
     const startDate = `${targetMonth}-01`;
     const endDate = `${targetMonth}-${String(totalDays).padStart(2, '0')}`;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalDateStr(new Date(), DEFAULT_TIMEZONE);
 
     // 1. Fetch Users matching site/division filter
     let usersSql = `
@@ -496,7 +585,7 @@ export class AttendanceService {
     if (query.siteId && query.siteId !== 'ALL') {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.siteId);
       if (isUuid) {
-        usersSql += ` AND (usa.site_id = $${pIdx} OR u.site_id = $${pIdx})`;
+        usersSql += ` AND usa.site_id = $${pIdx}`;
         userParams.push(query.siteId);
         pIdx++;
       } else {
@@ -514,19 +603,26 @@ export class AttendanceService {
 
     const userRows = await this.db.query<any>(usersSql, userParams);
 
-    // 2. Fetch all attendances in this date range
+    // 2. Fetch all attendances in this date range (formatted in Asia/Jakarta)
+    const attParams: any[] = [startDate, endDate];
+    let attSiteFilter = '';
+    if (query.siteId && query.siteId !== 'ALL' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.siteId)) {
+      attSiteFilter = ` AND a.site_id = $3`;
+      attParams.push(query.siteId);
+    }
     const attSql = `
       SELECT 
         a.user_id as "userId",
         to_char(a.attendance_date, 'YYYY-MM-DD') as "date",
         EXTRACT(DAY FROM a.attendance_date)::int as "dayNumber",
         a.status_type as "statusType",
-        to_char(a.clock_in_at, 'HH24:MI') as "clockInTime",
-        to_char(a.clock_out_at, 'HH24:MI') as "clockOutTime"
+        to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') as "clockInTime",
+        to_char(a.clock_out_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') as "clockOutTime"
       FROM attendances a
-      WHERE a.attendance_date >= $1 AND a.attendance_date <= $2
+      WHERE a.attendance_date >= $1 AND a.attendance_date <= $2${attSiteFilter}
+      ORDER BY a.created_at ASC
     `;
-    const attRows = await this.db.query<any>(attSql, [startDate, endDate]);
+    const attRows = await this.db.query<any>(attSql, attParams);
 
     // Map attendances: userId -> dayNumber -> record
     const attMap = new Map<string, Map<number, any>>();
@@ -654,20 +750,11 @@ export class AttendanceService {
   }
 
   private formatIndonesianDate(d: Date): string {
-    const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const dayName = days[d.getDay()];
-    const day = d.getDate();
-    const monthName = months[d.getMonth()];
-    const year = d.getFullYear();
-    return `${dayName}, ${day} ${monthName} ${year}`;
+    return formatIdDateWib(d, DEFAULT_TIMEZONE, true);
   }
 
   private formatTime(d: Date): string {
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
-    const ss = String(d.getSeconds()).padStart(2, '0');
-    return `${hh}:${mm}:${ss}`;
+    return formatLocalTime(d, DEFAULT_TIMEZONE, true);
   }
 
   private formatLateDuration(minutes: number): string {
@@ -717,6 +804,18 @@ export class AttendanceService {
       paramIndex++;
     }
 
+    if (filter.startDate && filter.startDate.trim()) {
+      conditions.push(`a.attendance_date >= $${paramIndex}`);
+      params.push(filter.startDate.trim());
+      paramIndex++;
+    }
+
+    if (filter.endDate && filter.endDate.trim()) {
+      conditions.push(`a.attendance_date <= $${paramIndex}`);
+      params.push(filter.endDate.trim());
+      paramIndex++;
+    }
+
     const whereClause = conditions.join(' AND ');
 
     // Total records
@@ -741,6 +840,7 @@ export class AttendanceService {
         u.division AS "division",
         u.photo_key AS "userAvatar",
         a.attendance_date AS "date",
+        a.status_type AS "statusType",
         a.clock_in_at AS "clockInTime",
         ST_Y(a.clock_in_coordinates::geometry) AS "clockInLatitude",
         ST_X(a.clock_in_coordinates::geometry) AS "clockInLongitude",
@@ -768,7 +868,14 @@ export class AttendanceService {
     const rows = await this.db.query<any>(dataSql, dataParams);
 
     const items: AttendanceRecordItem[] = rows.map((r) => {
-      const clockInDate = r.clockInTime ? new Date(r.clockInTime) : new Date(r.date);
+      const isLeave = Number(r.statusType) === 3;
+      const clockInDate = r.clockInTime
+        ? new Date(r.clockInTime)
+        : buildZonedInstant(
+            typeof r.date === 'string' ? r.date : getLocalDateStr(new Date(r.date), DEFAULT_TIMEZONE),
+            '00:00:00',
+            DEFAULT_TIMEZONE,
+          );
       const clockOutDate = r.clockOutTime ? new Date(r.clockOutTime) : null;
       const geofenceRadius = Number(r.geofenceRadiusMeters) || 100;
 
@@ -782,7 +889,7 @@ export class AttendanceService {
       const isLate = Boolean(r.isLate) || lateMins > 0;
 
       const isClockedOut = Boolean(r.clockOutTime);
-      const isLupaAbsenPulang = !isClockedOut && (new Date().getTime() - clockInDate.getTime()) > 16 * 60 * 60 * 1000;
+      const isLupaAbsenPulang = !isLeave && !isClockedOut && (new Date().getTime() - clockInDate.getTime()) > 16 * 60 * 60 * 1000;
 
       return {
         id: r.id,
@@ -790,8 +897,10 @@ export class AttendanceService {
         division: r.division,
         personilName: r.personilName,
         userAvatar: r.userAvatar || null,
+        statusType: Number(r.statusType) || 1,
+        clockInAt: r.clockInTime ? clockInDate.toISOString() : null,
         clockInDateStr: this.formatIndonesianDate(clockInDate),
-        clockInTimeStr: this.formatTime(clockInDate),
+        clockInTimeStr: isLeave && !r.clockInTime ? '-' : this.formatTime(clockInDate),
         isLate,
         lateText: isLate ? this.formatLateDuration(lateMins) : null,
         clockInWithinGeofence,
@@ -801,6 +910,7 @@ export class AttendanceService {
         clockInDistanceMeters: clockInDist,
         isClockedOut,
         isLupaAbsenPulang,
+        clockOutAt: clockOutDate ? clockOutDate.toISOString() : null,
         clockOutDateStr: clockOutDate ? this.formatIndonesianDate(clockOutDate) : null,
         clockOutTimeStr: clockOutDate ? this.formatTime(clockOutDate) : null,
         clockOutWithinGeofence,
@@ -833,6 +943,8 @@ export class AttendanceService {
         u.photo_key AS "userAvatar",
         u.division AS "division",
         s.name AS "siteName",
+        a.attendance_date AS "date",
+        a.status_type AS "statusType",
         a.clock_in_at AS "clockInTime",
         ST_Y(a.clock_in_coordinates::geometry) AS "clockInLatitude",
         ST_X(a.clock_in_coordinates::geometry) AS "clockInLongitude",
@@ -858,13 +970,15 @@ export class AttendanceService {
       throw new NotFoundException(`Data absensi dengan ID ${id} tidak ditemukan`);
     }
 
-    const clockInDate = row.clockInTime ? new Date(row.clockInTime) : new Date();
+    const clockInDate = row.clockInTime ? new Date(row.clockInTime) : null;
     const clockOutDate = row.clockOutTime ? new Date(row.clockOutTime) : null;
 
-    const clockInDateFull = `${this.formatIndonesianDate(clockInDate)} | ${this.formatTime(clockInDate)}`;
+    const clockInDateFull = clockInDate
+      ? `${this.formatIndonesianDate(clockInDate)} | ${this.formatTime(clockInDate)}`
+      : `${this.formatIndonesianDate(buildZonedInstant(typeof row.date === 'string' ? row.date : getLocalDateStr(new Date(row.date), DEFAULT_TIMEZONE), '00:00:00', DEFAULT_TIMEZONE))} | -`;
     const clockOutDateFull = clockOutDate
       ? `${this.formatIndonesianDate(clockOutDate)} | ${this.formatTime(clockOutDate)}`
-      : 'Hari tidak valid, 30 Nov -0001 | 00:00:00';
+      : 'Belum Absen Pulang';
 
     const siteLat = Number(row.siteLatitude) || -6.2088;
     const siteLon = Number(row.siteLongitude) || 106.8456;
@@ -910,10 +1024,12 @@ export class AttendanceService {
       siteName: row.siteName,
       division: row.division,
       userAvatar: row.userAvatar || null,
+      clockInAt: clockInDate ? clockInDate.toISOString() : null,
+      clockOutAt: clockOutDate ? clockOutDate.toISOString() : null,
       clockInDateFull,
       clockOutDateFull,
-      clockInPhotoUrl: row.clockInPhotoUrl || null,
-      clockOutPhotoUrl: row.clockOutPhotoUrl || null,
+      clockInPhotoUrl: normalizePhotoUrl(row.clockInPhotoUrl),
+      clockOutPhotoUrl: normalizePhotoUrl(row.clockOutPhotoUrl),
       locationsIn,
       locationsOut,
       distanceInMeters: row.clockInDistanceMeters ? Number(row.clockInDistanceMeters) : null,

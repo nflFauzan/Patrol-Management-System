@@ -13,6 +13,7 @@ import {
   Building
 } from 'lucide-react';
 import { attendanceApi } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { enqueueOfflineTransaction } from '../services/offlineQueue';
 import { OfflineStatusBar } from '../components/OfflineStatusBar';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
@@ -21,6 +22,7 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 
 export const ClockInPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -128,7 +130,7 @@ export const ClockInPage: React.FC = () => {
     setIsSubmitting(true);
 
     const payload = {
-      siteId: '11111111-1111-1111-1111-111111111111',
+      siteId: user?.siteId || '11111111-1111-1111-1111-111111111111',
       latitude: gpsCoords.lat,
       longitude: gpsCoords.lng,
       photoBase64: photoDataUrl,
@@ -137,9 +139,9 @@ export const ClockInPage: React.FC = () => {
 
     const recordSuccess = (offline = false) => {
       const now = new Date();
-      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' };
+      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' };
       const dateStr = now.toLocaleDateString('id-ID', options);
-      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
       setSuccessTimestamp(`${dateStr} • ${timeStr}${offline ? ' (Tersimpan Offline)' : ''}`);
       setShowSuccessModal(true);
     };
