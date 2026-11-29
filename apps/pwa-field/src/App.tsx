@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { SosListenerProvider } from './context/SosListenerContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -21,7 +22,8 @@ import { CleaningChecklistPage } from './pages/CleaningChecklistPage';
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <SosListenerProvider>
+        <BrowserRouter>
         <Routes>
           {/* Public Authentication Routes */}
           <Route path="/login.php" element={<LoginPage />} />
@@ -287,6 +289,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/validasi-patroli/" replace />} />
         </Routes>
       </BrowserRouter>
+      </SosListenerProvider>
     </AuthProvider>
   );
 }

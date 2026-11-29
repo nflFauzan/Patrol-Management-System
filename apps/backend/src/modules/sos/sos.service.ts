@@ -14,12 +14,133 @@ export interface TriggerSosDto {
 @Injectable()
 export class SosService {
   private readonly logger = new Logger(SosService.name);
+  private pushTableEnsured = false;
 
   constructor(
     private db: DatabaseService,
     private configService: ConfigService,
     private eventsGateway: EventsGateway,
   ) { }
+
+  private async ensurePushTable(): Promise<void> {
+    if (this.pushTableEnsured) return;
+    await this.db.query(`
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        site_id UUID REFERENCES sites(id) ON DELETE SET NULL,
+        role VARCHAR(50),
+        endpoint TEXT NOT NULL UNIQUE,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        user_agent TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    this.pushTableEnsured = true;
+  }
+
+  getVapidPublicKey() {
+    const publicKey = this.configService.get<string>('VAPID_PUBLIC_KEY') || null;
+    const privateKey = this.configService.get<string>('VAPID_PRIVATE_KEY') || null;
+    return {
+      publicKey,
+      enabled: Boolean(publicKey && privateKey),
+    };
+  }
+
+  async subscribePush(
+    userId: string,
+    siteId: string | null,
+    role: string,
+    dto: { endpoint: string; keys: { p256dh: string; auth: string }; userAgent?: string },
+  ) {
+    await this.ensurePushTable();
+    await this.db.query(
+      `
+      INSERT INTO push_subscriptions (user_id, site_id, role, endpoint, p256dh, auth, user_agent, updated_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+      ON CONFLICT (endpoint) DO UPDATE SET
+        user_id = EXCLUDED.user_id,
+        site_id = EXCLUDED.site_id,
+        role = EXCLUDED.role,
+        p256dh = EXCLUDED.p256dh,
+        auth = EXCLUDED.auth,
+        user_agent = EXCLUDED.user_agent,
+        updated_at = CURRENT_TIMESTAMP
+      `,
+      [userId, siteId, role, dto.endpoint, dto.keys?.p256dh || '', dto.keys?.auth || '', dto.userAgent || null],
+    );
+    return { subscribed: true };
+  }
+
+  async unsubscribePush(endpoint: string) {
+    if (!endpoint) return { unsubscribed: false };
+    await this.ensurePushTable();
+    await this.db.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [endpoint]);
+    return { unsubscribed: true };
+  }
+
+  async dispatchWebPush(alertPayload: any, excludeUserId?: string): Promise<{ sent: number; failed: number }> {
+    const publicKey = this.configService.get<string>('VAPID_PUBLIC_KEY');
+    const privateKey = this.configService.get<string>('VAPID_PRIVATE_KEY');
+    const subject = this.configService.get<string>('VAPID_SUBJECT') || 'mailto:ops@patrol-management.local';
+
+    if (!publicKey || !privateKey) {
+      return { sent: 0, failed: 0 };
+    }
+
+    await this.ensurePushTable();
+    const wpMod: any = await new Function('m', 'return import(m)')('web-push');
+    const webpush = wpMod.default || wpMod;
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+
+    const subs = await this.db.query<any>(
+      excludeUserId
+        ? `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id <> $1`
+        : `SELECT endpoint, p256dh, auth FROM push_subscriptions`,
+      excludeUserId ? [excludeUserId] : [],
+    );
+
+    if (!subs || subs.length === 0) return { sent: 0, failed: 0 };
+
+    const payloadStr = JSON.stringify({
+      type: 'SOS_EMERGENCY',
+      alertId: alertPayload.id,
+      officerName: alertPayload.officerName,
+      division: alertPayload.division,
+      siteName: alertPayload.siteName,
+      mapsUrl: alertPayload.mapsUrl,
+      latitude: alertPayload.latitude,
+      longitude: alertPayload.longitude,
+      triggeredAt: alertPayload.triggeredAt,
+      message: alertPayload.message,
+    });
+
+    let sent = 0;
+    let failed = 0;
+
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            payloadStr,
+            { TTL: 60, urgency: 'high' },
+          );
+          sent++;
+        } catch (err: any) {
+          failed++;
+          if (err?.statusCode === 410 || err?.statusCode === 404) {
+            await this.db.query(`DELETE FROM push_subscriptions WHERE endpoint = $1`, [sub.endpoint]).catch(() => {});
+          }
+        }
+      }),
+    );
+
+    return { sent, failed };
+  }
 
   /**
    * FR-04.1 & FR-04.3: Trigger Panic Button SOS & Dispatch WhatsApp Gateway
@@ -134,6 +255,11 @@ export class SosService {
     };
 
     this.eventsGateway.broadcastSosAlert(alertPayload);
+
+    // 5. Background Web Push Notification to all subscribed PWA & Admin devices
+    this.dispatchWebPush(alertPayload, userId).catch((err) => {
+      this.logger.warn(`Web Push dispatch warning: ${err?.message || err}`);
+    });
 
     return alertPayload;
   }

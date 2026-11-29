@@ -282,4 +282,24 @@ describe('SosService (Panic Button SOS & WhatsApp Gateway Integration)', () => {
       expect(params[1]).toBe('[FALSE ALARM] Terpencet di saku');
     });
   });
+
+  describe('TC-SOS-06: Multi-Device Web Push Subscriptions', () => {
+    it('should return enabled=false when VAPID keys are not configured', () => {
+      (configMock.get as jest.Mock).mockReturnValue(undefined);
+      const res = service.getVapidPublicKey();
+      expect(res.enabled).toBe(false);
+      expect(res.publicKey).toBeNull();
+    });
+
+    it('should upsert push subscription into push_subscriptions table', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValue([]);
+      const res = await service.subscribePush('usr-1', 'site-1', 'SECURITY_OFFICER', {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+        keys: { p256dh: 'key-p256dh', auth: 'key-auth' },
+        userAgent: 'Chrome/130',
+      });
+      expect(res.subscribed).toBe(true);
+      expect(dbMock.query).toHaveBeenCalledTimes(2); // ensurePushTable + upsert
+    });
+  });
 });

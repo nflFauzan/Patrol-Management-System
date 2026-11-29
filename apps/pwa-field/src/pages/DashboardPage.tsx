@@ -23,6 +23,7 @@ import {
 import { Attendance } from '@patrol/types';
 import { attendanceApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useSosListener } from '../context/SosListenerContext';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
 import { SkeuomorphicButton } from '../components/ui/SkeuomorphicButton';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -31,6 +32,7 @@ import { OfflineStatusBar } from '../components/OfflineStatusBar';
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { pushSupported, pushPermission, enableBackgroundPush } = useSosListener();
 
   // Dynamic User Profile from Authenticated Session
   const userProfile = {
@@ -195,6 +197,25 @@ export const DashboardPage: React.FC = () => {
             <ChevronRight className="w-4 h-4 text-white" />
           </div>
         </button>
+
+        {pushSupported && pushPermission !== 'granted' && (
+          <button
+            type="button"
+            onClick={enableBackgroundPush}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-between text-left transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <Bell className="w-4 h-4 text-amber-600 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-amber-900">Aktifkan Notifikasi Darurat SOS</div>
+                <div className="text-[10px] text-amber-700">Terima alarm &amp; getar saat aplikasi ditutup atau layar terkunci</div>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-600 text-white shrink-0">
+              Aktifkan
+            </span>
+          </button>
+        )}
 
         {/* Primary Operational Action Grid */}
         <SurfaceCard className="p-4 space-y-3">

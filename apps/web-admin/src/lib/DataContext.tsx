@@ -5,6 +5,7 @@ import io, { Socket } from 'socket.io-client';
 import { AreaSiteData } from '../components/AreaManagementView';
 import { API_BASE_URL, dashboardApi } from '@/lib/api';
 import type { DashboardSummary, DashboardNotificationItem, PatrolHourlyActivity } from '@patrol/types';
+import { GlobalSosOverlay } from '../components/GlobalSosOverlay';
 
 export interface CheckpointItem {
   id: string;
@@ -428,7 +429,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       refreshDashboard();
     });
 
-    socket.on('sos:status_changed', () => {
+    socket.on('sos:status_changed', (payload: any) => {
+      if (payload?.alertStatus === 'ACKNOWLEDGED' || payload?.alertStatus === 'RESOLVED') {
+        setActiveSosAlert((prev) => (prev && (!payload.alertId || prev.id === payload.alertId) ? null : prev));
+      }
       refreshDashboard();
     });
 
@@ -657,6 +661,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }}
     >
       {children}
+      <GlobalSosOverlay
+        activeSosAlert={activeSosAlert}
+        setActiveSosAlert={setActiveSosAlert}
+        isSirenMuted={isSirenMuted}
+      />
     </DataContext.Provider>
   );
 };

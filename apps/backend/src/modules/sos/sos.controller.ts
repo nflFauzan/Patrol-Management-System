@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { SosService } from './sos.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -17,6 +17,24 @@ export class SosController {
     @Body() body: { siteId: string; latitude: number; longitude: number; message?: string },
   ) {
     return this.sosService.triggerSos(user.id, body);
+  }
+
+  @Get('vapid-public-key')
+  getVapidPublicKey() {
+    return this.sosService.getVapidPublicKey();
+  }
+
+  @Post('push-subscribe')
+  async subscribePush(
+    @CurrentUser() user: User,
+    @Body() body: { endpoint: string; keys: { p256dh: string; auth: string }; userAgent?: string },
+  ) {
+    return this.sosService.subscribePush(user.id, (user as any).siteId || null, user.role, body);
+  }
+
+  @Delete('push-unsubscribe')
+  async unsubscribePush(@Body() body: { endpoint: string }) {
+    return this.sosService.unsubscribePush(body.endpoint);
   }
 
   @Get('active')
