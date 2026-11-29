@@ -188,6 +188,14 @@ function createInitialFormValues(site?: AreaSiteData | null): SiteFormValues {
   };
 }
 
+const GLASS_CARD_CLASS =
+  'rounded-2xl border border-white/75 bg-white/65 backdrop-blur-lg p-5 space-y-4 shadow-[0_6px_24px_-6px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)]';
+
+const GLASS_INPUT_CLASS =
+  'w-full bg-white/80 backdrop-blur-sm border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-[13px] font-sans text-slate-900 placeholder:text-slate-400 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] focus:bg-white focus:outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-500/15 transition';
+
+const GLASS_LABEL_CLASS = 'block text-xs font-semibold text-slate-700 mb-1.5 tracking-tight';
+
 function TimeSelector({
   jam,
   menit,
@@ -200,11 +208,11 @@ function TimeSelector({
   onChangeMenit: (v: string) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-2xs">
+    <div className="inline-flex items-center gap-1 bg-white/85 backdrop-blur-sm border border-slate-200/80 rounded-xl px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
       <select
         value={jam}
         onChange={(e) => onChangeJam(e.target.value)}
-        className="text-xs font-mono font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+        className="text-xs font-mono tabular-nums font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
       >
         {HOURS.map((h) => (
           <option key={h} value={h}>
@@ -212,11 +220,11 @@ function TimeSelector({
           </option>
         ))}
       </select>
-      <span className="text-slate-400 font-bold">:</span>
+      <span className="text-slate-400 font-mono font-bold">:</span>
       <select
         value={menit}
         onChange={(e) => onChangeMenit(e.target.value)}
-        className="text-xs font-mono font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+        className="text-xs font-mono tabular-nums font-semibold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
       >
         {MINUTES.map((m) => (
           <option key={m} value={m}>
@@ -289,48 +297,54 @@ function AreaFormFields({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Section 1: Informasi Umum & Fasilitas */}
-      <div className="rounded-xl border border-slate-200 p-4 bg-white space-y-3.5">
-        <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
-          <Building2 className="w-4 h-4 text-sky-600" />
-          <span>Informasi Umum & Tipe Fasilitas</span>
+      <div className={GLASS_CARD_CLASS}>
+        <div className="flex items-center space-x-2.5 text-slate-900 border-b border-slate-200/60 pb-2.5">
+          <div className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-700">
+            <Building2 className="w-4 h-4" />
+          </div>
+          <span className="font-display text-sm font-semibold tracking-tight">
+            Informasi Umum &amp; Tipe Fasilitas
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Nama Area / Site <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
+            <input
               type="text"
               required
               value={form.name}
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               placeholder="Contoh: PT. Mall Jakarta atau Gudang Logistik C4"
+              className={GLASS_INPUT_CLASS}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Kode Area</label>
-            <InsetInput
+            <label className={GLASS_LABEL_CLASS}>Kode Area</label>
+            <input
               type="text"
               value={form.code}
               onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
               placeholder="Otomatis jika kosong"
               maxLength={20}
+              className={`${GLASS_INPUT_CLASS} font-mono uppercase`}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Tipe Fasilitas <span className="text-rose-500">*</span>
             </label>
             <select
               value={form.facilityType}
               onChange={(e) => setForm((p) => ({ ...p, facilityType: e.target.value }))}
-              className="w-full bg-[#F8FAFC] border border-slate-300/80 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 shadow-skeuo-inset focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className={`${GLASS_INPUT_CLASS} cursor-pointer font-medium`}
             >
               {FACILITY_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -340,23 +354,24 @@ function AreaFormFields({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Kota / Wilayah <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
+            <input
               type="text"
               required
               value={form.city}
               onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
               placeholder="Contoh: Jakarta Selatan"
+              className={GLASS_INPUT_CLASS}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Status Operasional</label>
+            <label className={GLASS_LABEL_CLASS}>Status Operasional</label>
             <select
               value={form.isActive ? 'ACTIVE' : 'INACTIVE'}
               onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.value === 'ACTIVE' }))}
-              className="w-full bg-[#F8FAFC] border border-slate-300/80 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 shadow-skeuo-inset focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className={`${GLASS_INPUT_CLASS} cursor-pointer font-semibold`}
             >
               <option value="ACTIVE">Aktif Beroperasi</option>
               <option value="INACTIVE">Nonaktif</option>
@@ -364,85 +379,104 @@ function AreaFormFields({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Alamat / Lokasi Lengkap <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
-              type="text"
-              required
-              icon={MapPin}
-              value={form.address}
-              onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-              placeholder="Jl. Jenderal Sudirman Kav. 10"
-            />
+            <div className="relative">
+              <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                required
+                value={form.address}
+                onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+                placeholder="Jl. Jenderal Sudirman Kav. 10"
+                className={`${GLASS_INPUT_CLASS} pl-9`}
+              />
+            </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Deskripsi (Opsional)</label>
-            <InsetInput
+            <label className={GLASS_LABEL_CLASS}>Deskripsi (Opsional)</label>
+            <input
               type="text"
               value={form.description}
               onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
               placeholder="Keterangan singkat zona/gedung"
+              className={GLASS_INPUT_CLASS}
             />
           </div>
         </div>
       </div>
 
       {/* Section 2: Kontak PIC & Jam Operasional */}
-      <div className="rounded-xl border border-slate-200 p-4 bg-white space-y-3.5">
-        <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
-          <UserCheck className="w-4 h-4 text-sky-600" />
-          <span>Kontak Penanggung Jawab (PIC) & Operasional</span>
+      <div className={GLASS_CARD_CLASS}>
+        <div className="flex items-center space-x-2.5 text-slate-900 border-b border-slate-200/60 pb-2.5">
+          <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-700">
+            <UserCheck className="w-4 h-4" />
+          </div>
+          <span className="font-display text-sm font-semibold tracking-tight">
+            Kontak Penanggung Jawab (PIC) &amp; Operasional
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Nama PIC Area</label>
-            <InsetInput
+            <label className={GLASS_LABEL_CLASS}>Nama PIC Area</label>
+            <input
               type="text"
               value={form.picName}
               onChange={(e) => setForm((p) => ({ ...p, picName: e.target.value }))}
               placeholder="Contoh: Budi Santoso"
+              className={GLASS_INPUT_CLASS}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">No. HP / WhatsApp PIC</label>
-            <InsetInput
-              type="tel"
-              icon={Phone}
-              value={form.picPhone}
-              onChange={(e) => setForm((p) => ({ ...p, picPhone: e.target.value }))}
-              placeholder="081234567890"
-            />
+            <label className={GLASS_LABEL_CLASS}>No. HP / WhatsApp PIC</label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="tel"
+                value={form.picPhone}
+                onChange={(e) => setForm((p) => ({ ...p, picPhone: e.target.value }))}
+                placeholder="081234567890"
+                className={`${GLASS_INPUT_CLASS} pl-9 font-mono tabular-nums`}
+              />
+            </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Jam Operasional Fasilitas</label>
-            <InsetInput
-              type="text"
-              icon={Clock}
-              value={form.operationalHours}
-              onChange={(e) => setForm((p) => ({ ...p, operationalHours: e.target.value }))}
-              placeholder="24 Jam (3 Shift)"
-            />
+            <label className={GLASS_LABEL_CLASS}>Jam Operasional Fasilitas</label>
+            <div className="relative">
+              <Clock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={form.operationalHours}
+                onChange={(e) => setForm((p) => ({ ...p, operationalHours: e.target.value }))}
+                placeholder="24 Jam (3 Shift)"
+                className={`${GLASS_INPUT_CLASS} pl-9`}
+              />
+            </div>
           </div>
         </div>
       </div>
 
       {/* Section 3: Peta Lokasi & Geofence */}
-      <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/70 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider">
-            <Radar className="w-4 h-4 text-sky-600" />
-            <span>Titik Koordinat GPS & Radius Geofence</span>
+      <div className={GLASS_CARD_CLASS}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2.5">
+          <div className="flex items-center space-x-2.5 text-slate-900">
+            <div className="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-700">
+              <Radar className="w-4 h-4" />
+            </div>
+            <span className="font-display text-sm font-semibold tracking-tight">
+              Titik Koordinat GPS &amp; Radius Geofence
+            </span>
           </div>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] font-medium text-slate-500">
             Cari alamat di peta atau klik/geser pin untuk menentukan koordinat
           </span>
         </div>
 
-        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-inner bg-white p-2">
+        <div className="border border-white/80 rounded-2xl overflow-hidden shadow-inner bg-white/85 p-2.5">
           <AreaLeafletMap
             latitude={form.latitude}
             longitude={form.longitude}
@@ -455,12 +489,12 @@ function AreaFormFields({
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Latitude <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
+            <input
               type="number"
               step="any"
               required
@@ -468,13 +502,14 @@ function AreaFormFields({
               onChange={(e) =>
                 setForm((p) => ({ ...p, latitude: parseFloat(e.target.value) || 0 }))
               }
+              className={`${GLASS_INPUT_CLASS} font-mono tabular-nums`}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Longitude <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
+            <input
               type="number"
               step="any"
               required
@@ -482,13 +517,14 @@ function AreaFormFields({
               onChange={(e) =>
                 setForm((p) => ({ ...p, longitude: parseFloat(e.target.value) || 0 }))
               }
+              className={`${GLASS_INPUT_CLASS} font-mono tabular-nums`}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label className={GLASS_LABEL_CLASS}>
               Radius Geofence (meter) <span className="text-rose-500">*</span>
             </label>
-            <InsetInput
+            <input
               type="number"
               min={20}
               max={5000}
@@ -500,25 +536,30 @@ function AreaFormFields({
                   geofenceRadiusMeters: Math.min(5000, Math.max(20, parseInt(e.target.value, 10) || 100)),
                 }))
               }
+              className={`${GLASS_INPUT_CLASS} font-mono tabular-nums`}
             />
           </div>
         </div>
       </div>
 
       {/* Section 4: Pengaturan Jam Shift Operasional */}
-      <div className="rounded-xl border border-slate-200 p-4 bg-white space-y-3">
-        <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
-          <Clock className="w-4 h-4 text-sky-600" />
-          <span>Pengaturan Jam Kerja Shift Operasional</span>
+      <div className={GLASS_CARD_CLASS}>
+        <div className="flex items-center space-x-2.5 text-slate-900 border-b border-slate-200/60 pb-2.5">
+          <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-700">
+            <Clock className="w-4 h-4" />
+          </div>
+          <span className="font-display text-sm font-semibold tracking-tight">
+            Pengaturan Jam Kerja Shift Operasional
+          </span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
           {shiftRows.map((row) => (
             <div
               key={row.label}
-              className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2"
+              className="p-3 rounded-xl bg-white/75 backdrop-blur-sm border border-white/80 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.05)] flex flex-wrap items-center justify-between gap-2"
             >
-              <span className="font-semibold text-slate-700">{row.label}</span>
+              <span className="font-medium text-slate-700">{row.label}</span>
               <div className="flex items-center gap-1.5">
                 <TimeSelector
                   jam={form.shifts[row.inJamKey]}
@@ -526,7 +567,7 @@ function AreaFormFields({
                   onChangeJam={(v) => updateShift(row.inJamKey, v)}
                   onChangeMenit={(v) => updateShift(row.inMenitKey, v)}
                 />
-                <span className="text-slate-400 font-bold">–</span>
+                <span className="text-slate-400 font-mono font-bold">–</span>
                 <TimeSelector
                   jam={form.shifts[row.outJamKey]}
                   menit={form.shifts[row.outMenitKey]}
@@ -720,8 +761,8 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
         <SurfaceCard variant="elevated" padding="md" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                Daftar Area & Fasilitas
+              <h2 className="font-display text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
+                Daftar Area &amp; Fasilitas
               </h2>
               <div className="text-[11px] text-slate-500 mt-0.5">
                 Dashboard &gt; Data Induk &gt; Area &amp; Site ({sites.length} area terdaftar)
@@ -907,16 +948,18 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
         </SurfaceCard>
       )}
 
-      {/* VIEW 2: EDIT AREA */}
+      {/* VIEW 2: EDIT AREA (Glassmorphic Surface) */}
       {activeView === 'EDIT' && editingSite && (
-        <SurfaceCard variant="elevated" padding="lg" className="space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="relative rounded-3xl border border-white/75 bg-gradient-to-br from-white/75 via-sky-50/55 to-indigo-50/55 backdrop-blur-2xl p-6 space-y-5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]">
+          <div className="flex items-center justify-between border-b border-white/70 pb-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
-                <MapPin className="w-5 h-5 text-sky-600" />
+              <h2 className="font-display text-lg font-semibold text-slate-900 tracking-tight flex items-center space-x-2.5">
+                <span className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-700">
+                  <MapPin className="w-4 h-4" />
+                </span>
                 <span>Edit Area / Site: {editingSite.name}</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-600 mt-1">
                 Perbarui profil fasilitas, koordinat GPS geofence, kontak PIC, dan jadwal shift operasional
               </p>
             </div>
@@ -931,7 +974,7 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
           </div>
 
           {formError && (
-            <div className="bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium">
+            <div className="bg-rose-50/90 backdrop-blur-sm border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-medium">
               {formError}
             </div>
           )}
@@ -939,7 +982,7 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
           <form onSubmit={handleSaveEdit} className="space-y-5">
             <AreaFormFields form={editForm} setForm={setEditForm} mode="edit" />
 
-            <div className="flex justify-end space-x-2 pt-3 border-t border-slate-100">
+            <div className="flex justify-end space-x-2.5 pt-3 border-t border-white/70">
               <SkeuomorphicButton
                 variant="secondary"
                 size="md"
@@ -960,24 +1003,38 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
               </SkeuomorphicButton>
             </div>
           </form>
-        </SurfaceCard>
+        </div>
       )}
 
-      {/* MODAL 1: TAMBAH AREA */}
+      {/* MODAL 1: TAMBAH AREA (Glassmorphism) */}
       {isTambahModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">Tambah Area / Site Baru</h3>
-                <p className="text-[11px] text-slate-500">
-                  Lengkapi informasi fasilitas, titik koordinat GPS geofence, kontak PIC, dan jadwal shift
-                </p>
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
+          {/* Ambient glow orbs behind frosted modal */}
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden">
+            <div className="w-[460px] h-[460px] -translate-x-40 -translate-y-24 rounded-full bg-sky-400/25 blur-3xl" />
+            <div className="w-[420px] h-[420px] translate-x-44 translate-y-28 rounded-full bg-indigo-400/20 blur-3xl" />
+          </div>
+
+          <div className="relative bg-white/75 backdrop-blur-2xl rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-[0_24px_64px_-12px_rgba(15,23,42,0.32),inset_0_1px_0_rgba(255,255,255,0.9)] border border-white/75 overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/70 flex items-center justify-between bg-white/50 backdrop-blur-md">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center shadow-[0_6px_16px_rgba(2,132,199,0.35)]">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-display font-semibold text-lg text-slate-900 tracking-tight leading-snug">
+                    Tambah Area / Site Baru
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    Lengkapi informasi fasilitas, titik koordinat GPS geofence, kontak PIC, dan jadwal shift
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsTambahModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100"
+                className="text-slate-500 hover:text-slate-900 p-2 rounded-xl bg-white/60 hover:bg-white border border-white/80 transition cursor-pointer"
+                aria-label="Tutup modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -985,14 +1042,14 @@ export const AreaManagementView: React.FC<AreaManagementViewProps> = ({
 
             <form onSubmit={handleSaveTambah} className="flex-1 overflow-y-auto p-6 space-y-5">
               {formError && (
-                <div className="bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium">
+                <div className="bg-rose-50/90 backdrop-blur-sm border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs font-medium">
                   {formError}
                 </div>
               )}
 
               <AreaFormFields form={tambahForm} setForm={setTambahForm} mode="create" />
 
-              <div className="flex justify-end items-center space-x-2 pt-4 border-t border-slate-100">
+              <div className="flex justify-end items-center space-x-2.5 pt-4 border-t border-white/70">
                 <SkeuomorphicButton
                   variant="secondary"
                   size="md"

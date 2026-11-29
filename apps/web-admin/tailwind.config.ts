@@ -52,8 +52,9 @@ module.exports = {
         'sky-glow': '0 4px 14px 0 rgba(2, 132, 199, 0.45)',
       },
       fontFamily: {
+        display: ['var(--font-outfit)', 'Outfit', 'sans-serif'],
         sans: ['var(--font-jakarta)', 'Plus Jakarta Sans', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        mono: ['var(--font-inter)', 'Inter', 'ui-monospace', 'monospace'],
+        mono: ['var(--font-jetbrains)', 'JetBrains Mono', 'ui-monospace', 'monospace'],
       },
     },
   },
