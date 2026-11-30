@@ -10,6 +10,7 @@ import { User, UserRole, Division, SecurityRank, ApproveUserDto, RejectUserDto, 
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { VerifyDeleteDto } from './dto/verify-delete.dto';
+import { saveBase64Image, normalizePhotoUrl } from '../../common/utils/file-upload.util';
 import * as bcrypt from 'bcryptjs';
 
 @Injectable()
@@ -43,7 +44,7 @@ export class UsersService {
       approvedBy: row.approved_by || row.approvedBy || null,
       approvedAt: row.approved_at || row.approvedAt || null,
       rejectionReason: row.rejection_reason || row.rejectionReason || null,
-      avatarUrl: row.photo_key || row.avatarUrl || null,
+      avatarUrl: normalizePhotoUrl(row.photo_key || row.avatarUrl || null),
       lastLoginAt: row.last_login_at || null,
       createdAt: row.created_at || new Date().toISOString(),
       updatedAt: row.updated_at || new Date().toISOString(),
@@ -132,7 +133,9 @@ export class UsersService {
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
-    const photoKey = dto.avatarUrl || null;
+    const photoKey = dto.avatarUrl
+      ? saveBase64Image(dto.avatarUrl, 'avatar', dto.username.trim().toLowerCase())
+      : null;
 
     const row = await this.db.queryOne<any>(
       `
@@ -258,8 +261,9 @@ export class UsersService {
       params.push(dto.isActive);
     }
     if (dto.avatarUrl !== undefined) {
+      const savedPhoto = dto.avatarUrl ? saveBase64Image(dto.avatarUrl, 'avatar', id) : null;
       updates.push(`photo_key = $${pIdx++}`);
-      params.push(dto.avatarUrl);
+      params.push(savedPhoto);
     }
     if (dto.password) {
       const hashed = await bcrypt.hash(dto.password, 10);

@@ -26,18 +26,37 @@ export function saveBase64Image(
       return base64Data;
     }
 
+    // Validate and extract MIME type if Data URI prefix is present
+    let mimeType = 'image/jpeg';
+    let ext = 'jpg';
+    const dataUriMatch = base64Data.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,/i);
+    if (base64Data.startsWith('data:')) {
+      if (!dataUriMatch) {
+        console.warn('Rejected non-image or unsupported image MIME type');
+        return null;
+      }
+      mimeType = dataUriMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : dataUriMatch[1].toLowerCase();
+      ext = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+    }
+
     // Strip data URI prefix if present (e.g. data:image/jpeg;base64,)
-    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, '');
+    const cleanBase64 = base64Data.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '');
+
+    // Reject oversized payloads (> ~5MB binary)
+    if (cleanBase64.length > 7 * 1024 * 1024) {
+      console.warn('Rejected oversized base64 image (>5MB)');
+      return null;
+    }
 
     // In ephemeral cloud hosts (e.g. Render production) or when PERSIST_PHOTOS_INLINE=true,
-    // persist compressed JPEG as a Data URI in PostgreSQL TEXT so photos survive container redeploys.
+    // persist compressed image as a Data URI in PostgreSQL TEXT so photos survive container redeploys.
     const persistInline =
       process.env.PERSIST_PHOTOS_INLINE === 'true' ||
       process.env.RENDER === 'true' ||
       process.env.NODE_ENV === 'production';
 
     if (persistInline) {
-      return `data:image/jpeg;base64,${cleanBase64}`;
+      return `data:${mimeType};base64,${cleanBase64}`;
     }
 
     const uploadsDir = path.join(process.cwd(), 'uploads');
@@ -47,7 +66,7 @@ export function saveBase64Image(
 
     const buffer = Buffer.from(cleanBase64, 'base64');
 
-    const filename = `${prefix}_${userId}_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
+    const filename = `${prefix}_${userId}_${Date.now()}_${Math.floor(Math.random() * 1000)}.${ext}`;
     const filePath = path.join(uploadsDir, filename);
 
     fs.writeFileSync(filePath, buffer);

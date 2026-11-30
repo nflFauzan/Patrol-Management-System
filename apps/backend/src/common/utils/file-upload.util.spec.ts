@@ -24,7 +24,7 @@ describe('file-upload.util', () => {
     const resultUrl = saveBase64Image(sampleBase64, 'test_selfie', 'usr-test-123');
 
     expect(resultUrl).toBeDefined();
-    expect(resultUrl).toMatch(/^\/uploads\/test_selfie_usr-test-123_\d+_\d+\.jpg$/);
+    expect(resultUrl).toMatch(/^\/uploads\/test_selfie_usr-test-123_\d+_\d+\.png$/);
 
     const savedFilePath = path.join(process.cwd(), resultUrl!);
     expect(fs.existsSync(savedFilePath)).toBe(true);

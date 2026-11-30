@@ -186,4 +186,142 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
       expect(result[0].multiSiteIds).toEqual(['site-1', 'site-2']);
     });
   });
+
+  describe('TC-USR-03: Profile Photo Upload & Consistent Update Parity', () => {
+    const prevPersist = process.env.PERSIST_PHOTOS_INLINE;
+
+    beforeEach(() => {
+      process.env.PERSIST_PHOTOS_INLINE = 'true';
+    });
+
+    afterEach(() => {
+      if (prevPersist === undefined) {
+        delete process.env.PERSIST_PHOTOS_INLINE;
+      } else {
+        process.env.PERSIST_PHOTOS_INLINE = prevPersist;
+      }
+    });
+
+    it('should persist valid image Data URI on create and normalize it in response', async () => {
+      const sampleDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'usr-photo-001',
+          username: 'petugas_foto',
+          full_name: 'Petugas Foto',
+          role: UserRole.SECURITY_OFFICER,
+          division: Division.SECURITY,
+          security_rank: SecurityRank.KOMANDAN,
+          photo_key: sampleDataUri,
+          is_active: true,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+
+      const result = await service.create({
+        username: 'petugas_foto',
+        password: 'password123',
+        fullName: 'Petugas Foto',
+        role: UserRole.SECURITY_OFFICER,
+        division: Division.SECURITY,
+        securityRank: SecurityRank.KOMANDAN,
+        avatarUrl: sampleDataUri,
+      });
+
+      const insertCallArgs = (dbMock.queryOne as jest.Mock).mock.calls[1][1];
+      expect(insertCallArgs[14]).toBe(sampleDataUri);
+      expect(result.avatarUrl).toBe(sampleDataUri);
+    });
+
+    it('should reject non-image MIME Data URI and store null for photo_key', async () => {
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'usr-bad-photo',
+          username: 'bad_photo',
+          full_name: 'Bad Photo',
+          role: UserRole.CLEANER,
+          division: Division.CLEANING,
+          photo_key: null,
+          is_active: true,
+        });
+
+      const result = await service.create({
+        username: 'bad_photo',
+        password: 'password123',
+        fullName: 'Bad Photo',
+        role: UserRole.CLEANER,
+        division: Division.CLEANING,
+        avatarUrl: 'data:text/plain;base64,SGVsbG8=',
+      });
+
+      const insertCallArgs = (dbMock.queryOne as jest.Mock).mock.calls[1][1];
+      expect(insertCallArgs[14]).toBeNull();
+      expect(result.avatarUrl).toBeNull();
+    });
+
+    it('should update all personnel fields, photo, status, and hashed password consistently', async () => {
+      const updatedPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({ id: 'usr-edit-001' }) // existing check
+        .mockResolvedValueOnce({
+          id: 'usr-edit-001',
+          username: 'petugas_edit',
+          full_name: 'Nama Baru',
+          phone_number: '081299998888',
+          role: UserRole.SECURITY_OFFICER,
+          division: Division.SECURITY,
+          security_rank: SecurityRank.CHIEF,
+          working_hours_per_day: 12,
+          gaji_pokok: 5500000,
+          tunjangan: 750000,
+          lembur_per_jam: 35000,
+          potongan_bpjs: 120000,
+          potongan_alpa: 200000,
+          potongan_lupa_absen: 50000,
+          photo_key: updatedPhoto,
+          is_active: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+      (dbMock.query as jest.Mock).mockResolvedValue([]);
+
+      const result = await service.update('usr-edit-001', {
+        fullName: 'Nama Baru',
+        phone: '081299998888',
+        role: UserRole.SECURITY_OFFICER,
+        division: Division.SECURITY,
+        securityRank: SecurityRank.CHIEF,
+        workingHoursPerDay: 12,
+        gajiPokok: 5500000,
+        tunjangan: 750000,
+        lemburPerJam: 35000,
+        potonganBpjs: 120000,
+        potonganAlpa: 200000,
+        potonganLupaAbsen: 50000,
+        siteId: 'site-002',
+        avatarUrl: updatedPhoto,
+        isActive: false,
+        password: 'newPassword123',
+      });
+
+      expect(result.fullName).toBe('Nama Baru');
+      expect(result.phone).toBe('081299998888');
+      expect(result.securityRank).toBe(SecurityRank.CHIEF);
+      expect(result.workingHoursPerDay).toBe(12);
+      expect(result.isActive).toBe(false);
+      expect(result.avatarUrl).toBe(updatedPhoto);
+
+      const updateCall = (dbMock.queryOne as jest.Mock).mock.calls[1];
+      const updateSql: string = updateCall[0];
+      const updateParams: any[] = updateCall[1];
+      expect(updateSql).toContain('photo_key =');
+      expect(updateSql).toContain('is_active =');
+      expect(updateSql).toContain('password_hash =');
+      const hashedInParams = updateParams.find((p) => typeof p === 'string' && p.startsWith('$2'));
+      expect(hashedInParams).toBeDefined();
+      expect(await bcrypt.compare('newPassword123', hashedInParams)).toBe(true);
+    });
+  });
 });

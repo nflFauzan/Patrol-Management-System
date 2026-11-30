@@ -42,6 +42,7 @@ export interface UserItem {
   potonganAlpa?: number;
   potonganLupaAbsensi?: number;
   potonganLupaAbsen?: number;
+  isActive?: boolean;
 }
 
 export interface SosAlert {
@@ -70,8 +71,8 @@ interface DataContextType {
   addCheckpoint: (cp: CheckpointItem) => void;
   updateCheckpoint: (cp: CheckpointItem) => void;
   deleteCheckpoint: (id: string) => void;
-  addUser: (user: UserItem) => void;
-  updateUser: (user: UserItem) => void;
+  addUser: (user: UserItem) => Promise<UserItem>;
+  updateUser: (user: UserItem) => Promise<UserItem>;
   deleteUser: (id: string) => void;
   verifyAndDeleteUser: (targetId: string, adminPassword: string, adminId?: string) => Promise<{ success: boolean; message: string }>;
   getPersonnelForIdCard: (siteName: string, position: string) => UserItem[];
@@ -326,18 +327,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             role: u.role,
             division: u.division || 'SECURITY',
             securityRank: u.securityRank || (u.role === 'ADMIN_SUPER' ? 'Chief' : 'Anggota'),
-            siteName: u.siteName || 'Kantor Pusat & Operasional Bogor',
+            siteName: u.siteName || '-',
             siteId: u.siteId,
             multiSiteIds: u.multiSiteIds,
-            photoUrl: u.avatarUrl || u.photoUrl,
-            phone: u.phone,
-            workingHoursPerDay: u.workingHoursPerDay || 8,
-            gajiPokok: u.gajiPokok || 5000000,
-            tunjangan: u.tunjangan || 750000,
-            lemburPerJam: u.lemburPerJam || 30000,
-            potonganBpjs: u.potonganBpjs || 0,
-            potonganAlpa: u.potonganAlpa || 0,
-            potonganLupaAbsen: u.potonganLupaAbsen || 0,
+            photoUrl: u.avatarUrl || u.photoUrl || undefined,
+            phone: u.phone || '',
+            workingHoursPerDay: u.workingHoursPerDay ?? 8,
+            gajiPokok: u.gajiPokok ?? 0,
+            tunjangan: u.tunjangan ?? 0,
+            lemburPerJam: u.lemburPerJam ?? 0,
+            potonganBpjs: u.potonganBpjs ?? 0,
+            potonganAlpa: u.potonganAlpa ?? 0,
+            potonganLupaAbsen: u.potonganLupaAbsen ?? 0,
+            isActive: u.isActive ?? true,
           }));
           setUsers(mappedUsers);
         }
@@ -564,11 +566,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           prev.map((item) =>
             item.id === cp.id
               ? {
-                  ...item,
-                  id: created.id || item.id,
-                  siteId: created.siteId || item.siteId,
-                  qrCodeToken: created.qrCodeToken || item.qrCodeToken,
-                }
+                ...item,
+                id: created.id || item.id,
+                siteId: created.siteId || item.siteId,
+                qrCodeToken: created.qrCodeToken || item.qrCodeToken,
+              }
               : item,
           ),
         );
@@ -616,73 +618,99 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const addUser = async (user: UserItem) => {
-    setUsers((prev) => [user, ...prev]);
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
-      await fetch(`${API_BASE_URL}/users`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          username: user.username,
-          password: user.password || 'password123',
-          fullName: user.fullName,
-          phone: user.phone,
-          role: user.role,
-          division: user.division,
-          securityRank: user.securityRank,
-          workingHoursPerDay: user.workingHoursPerDay || 8,
-          gajiPokok: user.gajiPokok,
-          tunjangan: user.tunjangan,
-          lemburPerJam: user.lemburPerJam,
-          potonganBpjs: user.potonganBpjs || 0,
-          potonganAlpa: user.potonganTidakMasuk ?? user.potonganAlpa ?? 0,
-          potonganLupaAbsen: user.potonganLupaAbsensi ?? user.potonganLupaAbsen ?? 0,
-          siteId: user.siteId,
-          multiSiteIds: user.multiSiteIds,
-          avatarUrl: user.photoUrl,
-        }),
-      });
-    } catch (e) {
-      // Local fallback
+  const addUser = async (user: UserItem): Promise<UserItem> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
+    const res = await fetch(`${API_BASE_URL}/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        username: user.username,
+        password: user.password || 'password123',
+        fullName: user.fullName,
+        phone: user.phone || undefined,
+        role: user.role,
+        division: user.division,
+        securityRank: user.securityRank,
+        workingHoursPerDay: user.workingHoursPerDay || 8,
+        gajiPokok: user.gajiPokok,
+        tunjangan: user.tunjangan,
+        lemburPerJam: user.lemburPerJam,
+        potonganBpjs: user.potonganBpjs || 0,
+        potonganAlpa: user.potonganTidakMasuk ?? user.potonganAlpa ?? 0,
+        potonganLupaAbsen: user.potonganLupaAbsensi ?? user.potonganLupaAbsen ?? 0,
+        siteId: user.siteId || undefined,
+        multiSiteIds: user.multiSiteIds,
+        avatarUrl: user.photoUrl ?? null,
+        isActive: user.isActive ?? true,
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || `Gagal menyimpan personel (${res.status})`);
     }
+
+    const saved = await res.json();
+    const mapped: UserItem = {
+      ...user,
+      id: saved.id || user.id,
+      nik: saved.nik || `NIK-${(saved.username || user.username).toUpperCase()}`,
+      photoUrl: saved.avatarUrl ?? user.photoUrl,
+      siteId: saved.siteId ?? user.siteId,
+      siteName: saved.siteName || user.siteName,
+      isActive: saved.isActive ?? user.isActive ?? true,
+    };
+    setUsers((prev) => [mapped, ...prev]);
+    return mapped;
   };
 
-  const updateUser = async (user: UserItem) => {
-    setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)));
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
-      await fetch(`${API_BASE_URL}/users/${user.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          fullName: user.fullName,
-          phone: user.phone,
-          role: user.role,
-          division: user.division,
-          securityRank: user.securityRank,
-          workingHoursPerDay: user.workingHoursPerDay,
-          gajiPokok: user.gajiPokok,
-          tunjangan: user.tunjangan,
-          lemburPerJam: user.lemburPerJam,
-          potonganBpjs: user.potonganBpjs,
-          potonganAlpa: user.potonganTidakMasuk ?? user.potonganAlpa,
-          potonganLupaAbsen: user.potonganLupaAbsensi ?? user.potonganLupaAbsen,
-          siteId: user.siteId,
-          multiSiteIds: user.multiSiteIds,
-          avatarUrl: user.photoUrl,
-          password: user.password,
-        }),
-      });
-    } catch (e) {
-      // Local fallback
+  const updateUser = async (user: UserItem): Promise<UserItem> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('patrol_auth_token') || localStorage.getItem('token') : null;
+    const res = await fetch(`${API_BASE_URL}/users/${user.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        fullName: user.fullName,
+        phone: user.phone ?? '',
+        role: user.role,
+        division: user.division,
+        securityRank: user.securityRank,
+        workingHoursPerDay: user.workingHoursPerDay,
+        gajiPokok: user.gajiPokok,
+        tunjangan: user.tunjangan,
+        lemburPerJam: user.lemburPerJam,
+        potonganBpjs: user.potonganBpjs,
+        potonganAlpa: user.potonganTidakMasuk ?? user.potonganAlpa,
+        potonganLupaAbsen: user.potonganLupaAbsensi ?? user.potonganLupaAbsen,
+        siteId: user.siteId ?? null,
+        multiSiteIds: user.multiSiteIds,
+        avatarUrl: user.photoUrl !== undefined ? user.photoUrl : undefined,
+        isActive: user.isActive ?? true,
+        ...(user.password ? { password: user.password } : {}),
+      }),
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || `Gagal memperbarui personel (${res.status})`);
     }
+
+    const saved = await res.json();
+    const mapped: UserItem = {
+      ...user,
+      photoUrl: saved.avatarUrl !== undefined ? saved.avatarUrl : user.photoUrl,
+      siteId: saved.siteId ?? user.siteId,
+      siteName: saved.siteName || user.siteName,
+      isActive: saved.isActive ?? user.isActive ?? true,
+    };
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? mapped : u)));
+    return mapped;
   };
 
   const deleteUser = (id: string) => {
