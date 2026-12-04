@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { User, UserRole } from '@patrol/types';
+import { User, UserRole, hasAdminPortalAccess } from '@patrol/types';
 import { authApi } from './api';
 
 interface AuthContextType {
@@ -60,6 +60,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (savedUserStr) {
           try {
             const cachedUser: User = JSON.parse(savedUserStr);
+            if (!hasAdminPortalAccess(cachedUser)) {
+              setUser(null);
+              setToken(null);
+              setAuthCookie(null);
+              localStorage.removeItem('patrol_auth_token');
+              localStorage.removeItem('patrol_user');
+              setIsLoading(false);
+              return;
+            }
             setUser(cachedUser);
             setToken(savedToken);
             setAuthCookie(savedToken);
@@ -70,6 +79,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const profile = await authApi.getProfile();
           if (profile && profile.id) {
+            if (!hasAdminPortalAccess(profile)) {
+              setUser(null);
+              setToken(null);
+              setAuthCookie(null);
+              localStorage.removeItem('patrol_auth_token');
+              localStorage.removeItem('patrol_user');
+              setIsLoading(false);
+              return;
+            }
             setUser(profile);
             setToken(savedToken);
             setAuthCookie(savedToken);
@@ -115,6 +133,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // User is not authenticated accessing protected route -> redirect to login
       const returnUrl = encodeURIComponent(pathname);
       router.replace(`/login?returnUrl=${returnUrl}`);
+    } else if (user && !hasAdminPortalAccess(user) && !isPublicPortalRoute) {
+      setUser(null);
+      setToken(null);
+      setAuthCookie(null);
+      localStorage.removeItem('patrol_auth_token');
+      localStorage.removeItem('patrol_user');
+      router.replace('/login?unauthorized=field');
     }
   }, [user, isLoading, pathname, router]);
 
@@ -138,6 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           username: cleanUsername,
           password: cleanPassword,
           hp_input: credentials.hp_input,
+          portal: 'ADMIN',
         });
 
         if (!res?.user || !res?.token) {
@@ -145,6 +171,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const authenticatedUser = res.user;
+        if (!hasAdminPortalAccess(authenticatedUser)) {
+          setUser(null);
+          setToken(null);
+          setAuthCookie(null);
+          localStorage.removeItem('patrol_auth_token');
+          localStorage.removeItem('patrol_user');
+          throw new Error(
+            'Akses ditolak. Akun petugas atau staf non-admin tidak dapat masuk ke Web Admin Command Center. Silakan login melalui Aplikasi Lapangan (PWA).',
+          );
+        }
+
         const sessionToken = res.token;
 
         // Save to state & storage

@@ -3,14 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Camera,
-  MapPin,
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Clock,
   RotateCcw,
   Send,
-  Building
 } from 'lucide-react';
 import { attendanceApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -31,44 +28,13 @@ export const ClockInPage: React.FC = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraInitializing, setCameraInitializing] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
-  const [alasan, setAlasan] = useState('1'); // 1: Piket Rutin, 2: Lembur, 3: Penugasan lain
+  const [alasan, setAlasan] = useState('1');
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successTimestamp, setSuccessTimestamp] = useState<string>('');
 
-  // 60-second Idle Timer matching patroli.site xxxxx_xx.php
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      navigate('/validasi-patroli/');
-    }, 60000);
-    return () => clearTimeout(timer);
-  }, [navigate]);
-
-  // Request GPS
-  const getLocation = () => {
-    setLocationInitializing(true);
-    setLocationDetected(false);
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          setLocationDetected(true);
-          setLocationInitializing(false);
-          startCamera();
-        },
-        () => {
-          setLocationInitializing(false);
-          setLocationDetected(false);
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
-      );
-    } else {
-      setLocationInitializing(false);
-    }
-  };
-
-  // Start Camera
   const startCamera = async () => {
     setCameraInitializing(true);
     setCameraActive(false);
@@ -83,25 +49,58 @@ export const ClockInPage: React.FC = () => {
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        await videoRef.current.play().catch(() => {});
       }
       setCameraActive(true);
-      setCameraInitializing(false);
-    } catch (e) {
-      console.error(e);
-      setCameraInitializing(false);
+    } catch {
       setCameraActive(false);
+    } finally {
+      setCameraInitializing(false);
+    }
+  };
+
+  const getLocation = () => {
+    setLocationInitializing(true);
+    setLocationDetected(false);
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setLocationDetected(true);
+          setLocationInitializing(false);
+        },
+        () => {
+          setLocationInitializing(false);
+          setLocationDetected(false);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 },
+      );
+    } else {
+      setLocationInitializing(false);
     }
   };
 
   useEffect(() => {
     getLocation();
+    startCamera();
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!showSuccessModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowSuccessModal(false);
+        navigate('/dashboard');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSuccessModal, navigate]);
 
   const handleSnap = () => {
     if (!videoRef.current) return;
@@ -111,8 +110,8 @@ export const ClockInPage: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.drawImage(videoRef.current, 0, 0, 480, 480);
-      const dataUri = canvas.toDataURL('image/jpeg', 0.6);
-      setPhotoDataUrl(dataUri);
+      setPhotoDataUrl(canvas.toDataURL('image/jpeg', 0.6));
+      setFormError(null);
     }
   };
 
@@ -123,8 +122,9 @@ export const ClockInPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!photoDataUrl || !gpsCoords) {
-      alert('Foto selfie dan lokasi GPS wajib ada!');
+      setFormError('Foto swafoto dan lokasi GPS wajib aktif sebelum mengirim absen.');
       return;
     }
     setIsSubmitting(true);
@@ -139,9 +139,19 @@ export const ClockInPage: React.FC = () => {
 
     const recordSuccess = (offline = false) => {
       const now = new Date();
-      const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' };
-      const dateStr = now.toLocaleDateString('id-ID', options);
-      const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
+      const dateStr = now.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
+      });
+      const timeStr =
+        now.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Jakarta',
+        }) + ' WIB';
       setSuccessTimestamp(`${dateStr} • ${timeStr}${offline ? ' (Tersimpan Offline)' : ''}`);
       setShowSuccessModal(true);
     };
@@ -161,45 +171,80 @@ export const ClockInPage: React.FC = () => {
         await enqueueOfflineTransaction('ATTENDANCE_CLOCK_IN', payload);
         recordSuccess(true);
       } else {
-        alert(err.response?.data?.message || err.message || 'Gagal menyimpan absensi');
+        setFormError(err.response?.data?.message || err.message || 'Gagal menyimpan absen masuk.');
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const needsPermissionHelp =
+    (!locationInitializing && !locationDetected) ||
+    (!cameraInitializing && !cameraActive && !photoDataUrl);
+
   return (
-    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans select-none pb-8 text-slate-800">
+    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans pb-10 text-slate-800">
       {/* Top Header App Bar */}
-      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-3 border-b border-slate-300/60 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/')}
-          className="p-1.5 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
+          aria-label="Kembali ke Beranda"
+          onClick={() => navigate('/dashboard')}
+          className="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-extrabold text-sm text-slate-800 tracking-tight">
-          Presensi Masuk (Clock-In)
-        </span>
-        <div className="w-8" />
+        <h1 className="font-extrabold text-sm text-slate-800 tracking-tight">
+          Absen Masuk (Clock-In)
+        </h1>
+        <div className="w-11" />
       </header>
 
-      {/* Offline Status & Pending Sync Bar */}
       <OfflineStatusBar />
 
-      {/* Main Content Area */}
-      <main className="px-4 pt-4 max-w-md mx-auto w-full flex-1 flex flex-col justify-between">
+      <main className="px-4 pt-4 max-w-md mx-auto w-full flex-1 flex flex-col justify-between space-y-4">
         <SurfaceCard className="p-4 space-y-4">
           {/* Status Badges Row */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <StatusBadge variant={locationDetected ? 'success' : locationInitializing ? 'warning' : 'danger'}>
-              GPS: {locationDetected ? 'Terdeteksi' : locationInitializing ? 'Mencari...' : 'Gagal'}
+              GPS: {locationDetected ? 'Terdeteksi' : locationInitializing ? 'Mencari...' : 'Belum Aktif'}
             </StatusBadge>
             <StatusBadge variant={cameraActive ? 'success' : cameraInitializing ? 'warning' : 'danger'}>
-              Kamera: {cameraActive ? 'Aktif' : cameraInitializing ? 'Memuat...' : 'Mati'}
+              Kamera: {cameraActive ? 'Aktif' : cameraInitializing ? 'Memuat...' : 'Belum Aktif'}
             </StatusBadge>
           </div>
+
+          {needsPermissionHelp && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2"
+            >
+              <p className="font-bold">Izin Lokasi atau Kamera Belum Aktif</p>
+              <p className="text-[11px] leading-relaxed">
+                Ketuk ikon gembok/pengaturan di bilah alamat browser ➔ Pengaturan Situs ➔ Izinkan <strong>Lokasi</strong> &amp; <strong>Kamera</strong>, lalu tekan tombol Coba Lagi.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  getLocation();
+                  startCamera();
+                }}
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-bold"
+              >
+                Coba Aktifkan Ulang
+              </button>
+            </div>
+          )}
+
+          {formError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <span>{formError}</span>
+            </div>
+          )}
 
           {/* Camera Viewfinder Frame */}
           <div className="relative w-full aspect-square bg-slate-900 rounded-2xl overflow-hidden shadow-skeuo-inset border-2 border-slate-300 flex items-center justify-center">
@@ -215,7 +260,6 @@ export const ClockInPage: React.FC = () => {
               />
             )}
 
-            {/* Face alignment guide oval */}
             {!photoDataUrl && (
               <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                 <div className="w-48 h-60 rounded-[50%] border-2 border-dashed border-sky-400/70" />
@@ -223,17 +267,17 @@ export const ClockInPage: React.FC = () => {
             )}
           </div>
 
-          {/* Form and Controls */}
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700">
-                Pilih Alasan Presensi / Tipe Shift
+              <label htmlFor="clockin-reason" className="text-xs font-semibold text-slate-700">
+                Jenis Kehadiran / Shift
               </label>
               <select
+                id="clockin-reason"
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
                 required
-                className="w-full bg-[#F8FAFC] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 font-medium shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] focus:outline-none focus:bg-white focus:border-sky-500"
+                className="w-full min-h-[44px] bg-[#F8FAFC] border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 font-medium shadow-[inset_0_2px_4px_rgba(0,0,0,0.06)] focus:outline-none focus:bg-white focus:border-sky-500"
               >
                 <option value="1">Piket Rutin Harian</option>
                 <option value="2">Shift Lembur Tambahan</option>
@@ -241,12 +285,12 @@ export const ClockInPage: React.FC = () => {
               </select>
             </div>
 
-            {/* Action Buttons */}
             {!photoDataUrl ? (
               <div className="grid grid-cols-2 gap-2.5 pt-2">
                 <SkeuomorphicButton
                   type="button"
                   variant="secondary"
+                  className="min-h-[44px]"
                   onClick={getLocation}
                   icon={RefreshCw}
                 >
@@ -255,6 +299,7 @@ export const ClockInPage: React.FC = () => {
                 <SkeuomorphicButton
                   type="button"
                   variant="primary"
+                  className="min-h-[44px]"
                   onClick={handleSnap}
                   disabled={!cameraActive}
                   icon={Camera}
@@ -267,6 +312,7 @@ export const ClockInPage: React.FC = () => {
                 <SkeuomorphicButton
                   type="button"
                   variant="secondary"
+                  className="min-h-[44px]"
                   onClick={handleRetake}
                   icon={RotateCcw}
                 >
@@ -275,10 +321,11 @@ export const ClockInPage: React.FC = () => {
                 <SkeuomorphicButton
                   type="submit"
                   variant="primary"
+                  className="min-h-[44px]"
                   disabled={isSubmitting}
                   icon={Send}
                 >
-                  {isSubmitting ? 'Mengirim...' : 'Kirim Presensi'}
+                  {isSubmitting ? 'Mengirim...' : 'Kirim Absen'}
                 </SkeuomorphicButton>
               </div>
             )}
@@ -286,30 +333,30 @@ export const ClockInPage: React.FC = () => {
         </SurfaceCard>
       </main>
 
-      {/* SUCCESS CONFIRMATION MODAL MATCHING VISUAL REFERENCE IMAGE */}
       {showSuccessModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
           <div className="bg-white rounded-3xl max-w-xs w-full p-6 text-center space-y-4 shadow-soft-xl border border-slate-200">
-            {/* Green Check Circle */}
             <div className="w-16 h-16 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto shadow-md">
               <CheckCircle2 className="w-9 h-9" />
             </div>
 
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
-                Absensi Berhasil!
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                {successTimestamp}
-              </p>
+              <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+                Absen Masuk Berhasil!
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">{successTimestamp}</p>
             </div>
 
             <SkeuomorphicButton
               variant="primary"
-              className="w-full"
+              className="w-full min-h-[44px]"
               onClick={() => {
                 setShowSuccessModal(false);
-                navigate('/validasi-patroli/');
+                navigate('/dashboard');
               }}
             >
               OK

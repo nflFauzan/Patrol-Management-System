@@ -1,12 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  AlertTriangle, 
-  CheckCircle2, 
-  RefreshCw, 
-  ShieldAlert, 
-  Radio
+import {
+  ArrowLeft,
+  AlertTriangle,
+  ShieldAlert,
+  AlertCircle,
 } from 'lucide-react';
 import { sosApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +18,7 @@ export const PanicPage: React.FC = () => {
   const [holdProgress, setHoldProgress] = useState(0); // 0 to 100%
   const [isTriggering, setIsTriggering] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [sosSentSuccess, setSosSentSuccess] = useState(false);
 
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -76,7 +75,7 @@ export const PanicPage: React.FC = () => {
       setIsTriggering(false);
       setSosSentSuccess(true);
     } catch (err: any) {
-      alert('Gagal mengirim SOS: ' + (err.response?.data?.message || err.message));
+      setErrorMessage('Gagal mengirim SOS: ' + (err.response?.data?.message || err.message));
       setIsTriggering(false);
       setStatusMessage(null);
       setHoldProgress(0);
@@ -104,25 +103,36 @@ export const PanicPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans select-none pb-8 text-slate-800">
+    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans pb-10 text-slate-800">
       {/* Top Header App Bar */}
-      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-3 border-b border-slate-300/60 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/')}
-          className="p-1.5 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
+          aria-label="Kembali ke Beranda"
+          onClick={() => navigate('/dashboard')}
+          className="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <span className="font-extrabold text-sm text-slate-800 tracking-tight">
-          Panic Button
-        </span>
-        <div className="w-8" />
+        <h1 className="font-extrabold text-sm text-slate-800 tracking-tight">
+          Panic Button SOS
+        </h1>
+        <div className="w-11" />
       </header>
 
       {/* Main Content Area */}
       <main className="px-4 pt-6 max-w-md mx-auto w-full flex-1 flex flex-col items-center justify-between">
         <SurfaceCard className="p-6 w-full flex flex-col items-center text-center space-y-6">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="w-full p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-xl flex items-start gap-2 text-left"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
           {/* Status Alert if in progress */}
           {statusMessage && (
             <div className="w-full p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl animate-pulse">
@@ -204,17 +214,21 @@ export const PanicPage: React.FC = () => {
           {/* Safe Cancel Button */}
           <SkeuomorphicButton
             variant="secondary"
-            className="w-full max-w-xs"
-            onClick={() => navigate('/validasi-patroli/')}
+            className="w-full max-w-xs min-h-[44px]"
+            onClick={() => navigate('/dashboard')}
           >
-            Batal & Kembali
+            Batal &amp; Kembali
           </SkeuomorphicButton>
         </SurfaceCard>
       </main>
 
       {/* SOS SENT CONFIRMATION MODAL */}
       {sosSentSuccess && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
           <div className="bg-white rounded-3xl max-w-xs w-full p-6 text-center space-y-4 shadow-soft-xl border border-rose-200">
             <div className="w-16 h-16 rounded-full bg-rose-500 text-white flex items-center justify-center mx-auto shadow-md">
               <ShieldAlert className="w-9 h-9" />
@@ -225,16 +239,16 @@ export const PanicPage: React.FC = () => {
                 Peringatan SOS Terkirim!
               </h3>
               <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                Sinyal darurat, koordinat GPS presisi, dan notifikasi WhatsApp otomatis telah dikirimkan ke Command Center & Supervisor.
+                Sinyal darurat, koordinat GPS presisi, dan notifikasi WhatsApp otomatis telah dikirimkan ke Command Center &amp; Supervisor.
               </p>
             </div>
 
             <SkeuomorphicButton
               variant="danger"
-              className="w-full"
+              className="w-full min-h-[44px]"
               onClick={() => {
                 setSosSentSuccess(false);
-                navigate('/validasi-patroli/');
+                navigate('/dashboard');
               }}
             >
               Saya Mengerti

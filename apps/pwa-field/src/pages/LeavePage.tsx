@@ -41,20 +41,21 @@ export const LeavePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans select-none pb-8 text-slate-800">
+    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans pb-10 text-slate-800">
       {/* Top Header App Bar */}
-      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-3 border-b border-slate-300/60 flex items-center justify-between">
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/')}
-          className="p-1.5 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
+          aria-label="Kembali ke Beranda"
+          onClick={() => navigate('/dashboard')}
+          className="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
         <span className="font-extrabold text-sm text-slate-800 tracking-tight">
           Pengajuan Izin / Cuti
         </span>
-        <div className="w-8" />
+        <div className="w-11" />
       </header>
 
       {/* Main Content Area */}
@@ -114,7 +115,7 @@ export const LeavePage: React.FC = () => {
               <SkeuomorphicButton
                 type="button"
                 variant="secondary"
-                onClick={() => navigate('/validasi-patroli/')}
+                onClick={() => navigate('/dashboard')}
               >
                 Batal
               </SkeuomorphicButton>
@@ -153,7 +154,7 @@ export const LeavePage: React.FC = () => {
               className="w-full"
               onClick={() => {
                 setShowSuccessModal(false);
-                navigate('/validasi-patroli/');
+                navigate('/dashboard');
               }}
             >
               OK

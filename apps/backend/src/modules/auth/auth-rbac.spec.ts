@@ -187,5 +187,120 @@ describe('AuthService - RBAC & Approval Extensions', () => {
         expect.arrayContaining(['u5']),
       );
     });
+
+    it('should populate siteName on user object when user is assigned to a site', async () => {
+      const hash = await bcrypt.hash('correctPassword', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-site',
+        username: 'akmal',
+        full_name: 'Akmal',
+        password_hash: hash,
+        role: 'SECURITY_OFFICER',
+        division: 'SECURITY',
+        siteId: 'site-1',
+        siteName: 'Kantor Pusat',
+        is_active: true,
+        is_approved: true,
+        failed_login_attempts: 0,
+      });
+
+      (dbMock.query as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ code: 'FIELD:DASHBOARD_ACCESS' }]);
+
+      const res = await authService.login({ username: 'akmal', password: 'correctPassword', portal: 'FIELD' });
+      expect(res.user.siteName).toBe('Kantor Pusat');
+    });
+
+    it('should throw ForbiddenException when non-admin STAFF user attempts login with portal="ADMIN"', async () => {
+      const hash = await bcrypt.hash('fauzan', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-staff',
+        username: 'fauzan',
+        full_name: 'Fauzan',
+        password_hash: hash,
+        role: 'STAFF',
+        division: 'STAFF',
+        is_active: true,
+        is_approved: true,
+        failed_login_attempts: 0,
+      });
+
+      (dbMock.query as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ code: 'FIELD:DASHBOARD_ACCESS' }]);
+
+      await expect(
+        authService.login({ username: 'fauzan', password: 'fauzan', portal: 'ADMIN' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should throw ForbiddenException when SECURITY_OFFICER attempts login with portal="ADMIN"', async () => {
+      const hash = await bcrypt.hash('hendra123', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-sec',
+        username: 'hendra.chief',
+        full_name: 'Hendra Chief',
+        password_hash: hash,
+        role: 'SECURITY_OFFICER',
+        division: 'SECURITY',
+        is_active: true,
+        is_approved: true,
+        failed_login_attempts: 0,
+      });
+
+      (dbMock.query as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ code: 'FIELD:DASHBOARD_ACCESS' }]);
+
+      await expect(
+        authService.login({ username: 'hendra.chief', password: 'hendra123', portal: 'ADMIN' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should allow user with custom role containing ADMIN:DASHBOARD_ACCESS when portal="ADMIN"', async () => {
+      const hash = await bcrypt.hash('pass123', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-custom',
+        username: 'custom.admin',
+        full_name: 'Custom Admin',
+        password_hash: hash,
+        role: 'STAFF',
+        division: 'STAFF',
+        is_active: true,
+        is_approved: true,
+        failed_login_attempts: 0,
+      });
+
+      (dbMock.query as jest.Mock)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ code: 'ADMIN:DASHBOARD_ACCESS' }]);
+
+      const res = await authService.login({ username: 'custom.admin', password: 'pass123', portal: 'ADMIN' });
+      expect(res.token).toBe('mock-jwt-token');
+    });
+
+    it('should allow OPS_MANAGER, SITE_SUPERVISOR, ADMIN_AREA, HRD_PAYROLL when portal="ADMIN"', async () => {
+      const hash = await bcrypt.hash('pass123', 10);
+      for (const role of ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SITE_SUPERVISOR', 'HRD_PAYROLL']) {
+        (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+          id: `u-${role}`,
+          username: role.toLowerCase(),
+          full_name: role,
+          password_hash: hash,
+          role,
+          division: 'STAFF',
+          is_active: true,
+          is_approved: true,
+          failed_login_attempts: 0,
+        });
+        (dbMock.query as jest.Mock)
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([]);
+
+        const res = await authService.login({ username: role.toLowerCase(), password: 'pass123', portal: 'ADMIN' });
+        expect(res.token).toBe('mock-jwt-token');
+      }
+    });
   });
 });

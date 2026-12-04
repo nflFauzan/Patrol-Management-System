@@ -108,7 +108,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         username: cleanUsername,
         password: cleanPassword,
         hp_input: credentials.hp_input,
-      });
+        portal: 'FIELD',
+      } as any);
 
       if (!res?.user || !res?.token) {
         throw new Error('Respons login tidak valid.');

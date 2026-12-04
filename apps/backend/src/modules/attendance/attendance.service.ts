@@ -64,11 +64,13 @@ export class AttendanceService {
 
     const workDurationMins = Number(row.workDurationMinutes || 0);
     const overtimeMins = Number(row.overtimeMinutes || 0);
+    const lateMinutes = Number(row.lateMinutes || 0);
 
     return {
       id: row.id,
       userId: row.userId,
       siteId: row.siteId,
+      siteName: row.siteName ?? null,
       shiftId: row.shiftName || 'SHIFT_PAGI',
       division: row.division || 'SECURITY',
       date: typeof row.date === 'string' ? row.date : (row.date instanceof Date ? getLocalDateStr(row.date, DEFAULT_TIMEZONE) : ''),
@@ -87,7 +89,8 @@ export class AttendanceService {
       status,
       leaveReason: row.leaveReason || null,
       leaveAttachmentUrl: row.attachmentKey || null,
-      lateMinutes: Number(row.lateMinutes || 0),
+      isLate: Boolean(row.isLate) || lateMinutes > 0,
+      lateMinutes,
       earlyDepartureMinutes: Number(row.earlyDepartureMinutes || 0),
       effectiveWorkingMinutes: workDurationMins,
       isOvertime: overtimeMins > 0,
@@ -824,7 +827,24 @@ export class AttendanceService {
     };
   }
 
-  async getUserHistory(userId: string, limit = 30): Promise<Attendance[]> {
+  async getUserHistory(
+    userId: string,
+    limit = 30,
+    dateFrom?: string,
+    dateTo?: string,
+  ): Promise<Attendance[]> {
+    const params: any[] = [userId];
+    let filterSql = '';
+    if (dateFrom) {
+      params.push(dateFrom);
+      filterSql += ` AND a.attendance_date >= $${params.length}`;
+    }
+    if (dateTo) {
+      params.push(dateTo);
+      filterSql += ` AND a.attendance_date <= $${params.length}`;
+    }
+    params.push(limit);
+
     const sql = `
       SELECT 
         a.id, a.user_id AS "userId", a.site_id AS "siteId", a.attendance_date AS "date",
@@ -843,16 +863,16 @@ export class AttendanceService {
         a.work_duration_minutes AS "workDurationMinutes",
         a.overtime_minutes AS "overtimeMinutes",
         a.reason AS "leaveReason", a.notes, a.created_at AS "createdAt",
-        u.division, s.geofence_radius_meters AS "geofenceRadiusMeters"
+        u.division, s.name AS "siteName", s.geofence_radius_meters AS "geofenceRadiusMeters"
       FROM attendances a
       JOIN users u ON a.user_id = u.id
       JOIN sites s ON a.site_id = s.id
-      WHERE a.user_id = $1
+      WHERE a.user_id = $1${filterSql}
       ORDER BY a.attendance_date DESC, a.created_at DESC
-      LIMIT $2
+      LIMIT $${params.length}
     `;
 
-    const rows = await this.db.query<any>(sql, [userId, limit]);
+    const rows = await this.db.query<any>(sql, params);
     return rows.map((r) => this.mapRowToAttendance(r));
   }
 

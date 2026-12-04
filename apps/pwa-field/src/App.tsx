@@ -31,7 +31,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
 
           {/* Root Redirects */}
-          <Route path="/" element={<Navigate to="/validasi-patroli/" replace />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
           {/* Protected Operational Field Routes */}
           <Route
@@ -297,7 +297,7 @@ export default function App() {
           <Route path="/staff-activity" element={<ProtectedRoute><StaffActivityPage /></ProtectedRoute>} />
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/validasi-patroli/" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
       </SosListenerProvider>

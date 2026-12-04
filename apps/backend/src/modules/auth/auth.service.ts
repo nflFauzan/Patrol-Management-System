@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException, BadRequestException, ForbiddenException, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { DatabaseService } from '../../database/database.service';
-import { LoginRequestDto, LoginResponseDto, RegisterRequestDto, User, UserRole, Division } from '@patrol/types';
+import { LoginRequestDto, LoginResponseDto, RegisterRequestDto, User, UserRole, Division, hasAdminPortalAccess } from '@patrol/types';
 import * as bcrypt from 'bcryptjs';
 import * as ExcelJS from 'exceljs';
 
@@ -198,6 +198,7 @@ export class AuthService {
       division: userRow.division,
       securityRank: userRow.securityRank,
       siteId: userRow.siteId,
+      siteName: userRow.siteName ?? null,
       isActive: userRow.is_active,
       isApproved: userRow.is_approved ?? true,
       permissions,
@@ -205,6 +206,13 @@ export class AuthService {
       createdAt: userRow.created_at,
       updatedAt: userRow.updated_at,
     };
+
+    if (dto.portal === 'ADMIN' && !hasAdminPortalAccess(user)) {
+      this.logger.warn(`Non-admin portal login blocked for ${user.username} (${user.role})`);
+      throw new ForbiddenException(
+        'Akses ditolak. Akun petugas atau staf non-admin tidak dapat masuk ke Web Admin Command Center. Silakan login melalui Aplikasi Lapangan (PWA).',
+      );
+    }
 
     const payload = {
       sub: user.id,

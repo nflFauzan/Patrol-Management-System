@@ -585,5 +585,42 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
       expect(res.lateMinutes).toBe(0);
       expect(res.effectiveWorkingMinutes).toBe(480);
     });
+
+    it('TC-HIST-01: getUserHistory maps isLate=true when lateMinutes > 0 and includes siteName', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([
+        {
+          id: 'att-late-1',
+          userId: 'usr-fauzan',
+          siteId: 'site-1',
+          siteName: 'Kantor Pusat',
+          date: '2026-11-25',
+          statusType: 1,
+          shiftName: 'Shift Staff (08:00 - 17:00)',
+          clockInTime: '2026-11-25T05:00:00.000Z',
+          clockInDistanceMeters: 15,
+          isLate: false,
+          lateMinutes: 240,
+          earlyDepartureMinutes: 0,
+          workDurationMinutes: 0,
+          overtimeMinutes: 0,
+        },
+      ]);
+
+      const history = await service.getUserHistory('usr-fauzan', 30);
+      expect(history).toHaveLength(1);
+      expect(history[0].isLate).toBe(true);
+      expect(history[0].lateMinutes).toBe(240);
+      expect(history[0].siteName).toBe('Kantor Pusat');
+    });
+
+    it('TC-HIST-02: getUserHistory filters by dateFrom and dateTo when provided', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([]);
+
+      await service.getUserHistory('usr-akmal', 30, '2026-11-01', '2026-11-30');
+      expect(dbMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('a.attendance_date >='),
+        ['usr-akmal', '2026-11-01', '2026-11-30', 30],
+      );
+    });
   });
 });

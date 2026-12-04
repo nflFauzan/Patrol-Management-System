@@ -5,7 +5,8 @@ import { Loader2 } from 'lucide-react';
 
 export default function FieldHomeRedirectRoute() {
   useEffect(() => {
-    window.location.href = '/pwa';
+    const pwaBaseUrl = process.env.NEXT_PUBLIC_PWA_URL;
+    window.location.href = pwaBaseUrl || '/login?unauthorized=field';
   }, []);
 
   return (

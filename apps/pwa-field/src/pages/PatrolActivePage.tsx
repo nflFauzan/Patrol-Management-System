@@ -11,7 +11,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { checkpointsApi, patrolApi } from '../services/api';
+import { checkpointsApi, cleaningApi, patrolApi } from '../services/api';
+import { normalizeDivision } from '../utils/activityFeed';
 import { OfflineStatusBar } from '../components/OfflineStatusBar';
 import { SurfaceCard } from '../components/ui/SurfaceCard';
 import { SkeuomorphicButton } from '../components/ui/SkeuomorphicButton';
@@ -37,10 +38,13 @@ interface PatrolLogItem {
 export const PatrolActivePage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const division = normalizeDivision(user?.division, user?.role);
 
   const [checkpoints, setCheckpoints] = useState<CheckpointItem[]>([]);
   const [todayLogs, setTodayLogs] = useState<PatrolLogItem[]>([]);
-  const [filterCategory, setFilterCategory] = useState<'ALL' | 'Security' | 'Cleaning Service'>('ALL');
+  const [filterCategory, setFilterCategory] = useState<'ALL' | 'Security' | 'Cleaning Service'>(
+    division === 'CLEANING' ? 'Cleaning Service' : division === 'SECURITY' ? 'Security' : 'ALL',
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -49,9 +53,10 @@ export const PatrolActivePage: React.FC = () => {
     setErrorMsg(null);
     try {
       const siteId = user?.siteId || '';
-      const [cpList, logsList] = await Promise.all([
+      const [cpList, patrolList, cleaningList] = await Promise.all([
         siteId ? checkpointsApi.getBySite(siteId) : Promise.resolve([]),
         patrolApi.getLogs(siteId || undefined, 100),
+        cleaningApi.getChecklists(siteId || undefined, 100),
       ]);
 
       setCheckpoints(Array.isArray(cpList) ? cpList : []);
@@ -61,7 +66,24 @@ export const PatrolActivePage: React.FC = () => {
         timeZone: 'Asia/Jakarta',
       }).format(new Date());
 
-      const filteredLogs = (Array.isArray(logsList) ? logsList : []).filter((log: any) => {
+      const normalizedLogs: PatrolLogItem[] = [
+        ...(Array.isArray(patrolList) ? patrolList : []).map((log: any) => ({
+          id: log.id,
+          checkpointId: log.checkpointId,
+          scannedAt: log.scannedAt,
+          officerName: log.officerName,
+          statusResult: log.statusResult,
+        })),
+        ...(Array.isArray(cleaningList) ? cleaningList : []).map((item: any) => ({
+          id: item.id,
+          checkpointId: item.checkpointId,
+          scannedAt: item.inspectedAt,
+          officerName: item.officerName,
+          statusResult: 'Selesai',
+        })),
+      ];
+
+      const filteredLogs = normalizedLogs.filter((log) => {
         if (!log?.scannedAt) return false;
         const logDateWib = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'Asia/Jakarta',
@@ -123,25 +145,27 @@ export const PatrolActivePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans select-none pb-24 text-slate-800">
-      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-3 border-b border-slate-300/60 flex items-center justify-between">
+    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans pb-24 text-slate-800">
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/')}
-          className="p-2 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition min-h-[40px] min-w-[40px] flex items-center justify-center"
-          aria-label="Kembali"
+          onClick={() => navigate('/dashboard')}
+          className="p-2 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
+          aria-label="Kembali ke Beranda"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="text-center">
-          <h1 className="font-extrabold text-sm text-slate-800 tracking-tight">Patroli Aktif</h1>
-          <p className="text-[10px] text-slate-500 font-medium">Progress Rute Checkpoint Hari Ini</p>
+          <h1 className="font-extrabold text-sm text-slate-800 tracking-tight">
+            {division === 'CLEANING' ? 'Zona Kebersihan Aktif' : 'Patroli Aktif'}
+          </h1>
+          <p className="text-[10px] text-slate-500 font-medium">Progress Rute Hari Ini</p>
         </div>
         <button
           type="button"
           onClick={loadData}
           disabled={isLoading}
-          className="p-2 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition min-h-[40px] min-w-[40px] flex items-center justify-center"
+          className="p-2 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
           aria-label="Muat Ulang"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />

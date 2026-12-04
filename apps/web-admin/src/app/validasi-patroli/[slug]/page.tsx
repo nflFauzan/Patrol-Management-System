@@ -9,8 +9,12 @@ export default function FieldSlugRedirectRoute() {
   const slug = (params?.slug as string) || '';
 
   useEffect(() => {
-    const target = slug ? `/pwa/${slug}` : '/pwa';
-    window.location.href = target;
+    const pwaBaseUrl = process.env.NEXT_PUBLIC_PWA_URL;
+    if (pwaBaseUrl) {
+      window.location.href = slug ? `${pwaBaseUrl.replace(/\/$/, '')}/${slug}` : pwaBaseUrl;
+    } else {
+      window.location.href = '/login?unauthorized=field';
+    }
   }, [slug]);
 
   return (

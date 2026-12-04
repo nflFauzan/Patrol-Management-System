@@ -156,16 +156,22 @@ export function useOfflineSync() {
   }, []);
 
   const triggerSync = useCallback(async () => {
-    if (isSyncing || !isOnline) return;
-    setIsSyncing(true);
+    if (isSyncInProgress || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
     try {
+      const pending = await getPendingCount();
+      if (pending === 0) {
+        setPendingCount(0);
+        return;
+      }
+      setPendingCount(pending);
+      setIsSyncing(true);
       const result = await processOfflineQueue();
       setLastSyncResult(result);
       await refreshCount();
     } finally {
       setIsSyncing(false);
     }
-  }, [isSyncing, isOnline, refreshCount]);
+  }, [refreshCount]);
 
   useEffect(() => {
     const handleOnline = () => {

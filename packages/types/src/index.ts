@@ -17,6 +17,27 @@ export enum UserRole {
   STAFF = 'STAFF',
 }
 
+export const ADMIN_PORTAL_ROLES = [
+  'ADMIN_SUPER',
+  'SUPER_ADMIN',
+  'ADMIN_AREA',
+  'OPS_MANAGER',
+  'SITE_SUPERVISOR',
+  'HRD_PAYROLL',
+] as const;
+
+export function hasAdminPortalAccess(
+  user?: { role?: string | null; permissions?: string[] | null } | null,
+): boolean {
+  if (!user) return false;
+  const role = String(user.role || '').toUpperCase();
+  const perms = Array.isArray(user.permissions) ? user.permissions : [];
+  if ((ADMIN_PORTAL_ROLES as readonly string[]).includes(role)) {
+    return true;
+  }
+  return perms.includes('ADMIN:DASHBOARD_ACCESS');
+}
+
 export enum SecurityRank {
   ANGGOTA = 'ANGGOTA',
   KOMANDAN = 'KOMANDAN',
@@ -220,11 +241,13 @@ export interface Attendance {
   status: AttendanceStatus;
   leaveReason?: string | null;
   leaveAttachmentUrl?: string | null;
+  isLate?: boolean;
   lateMinutes: number;
   earlyDepartureMinutes: number;
   effectiveWorkingMinutes: number;
   isOvertime: boolean;
   overtimeMinutes: number;
+  siteName?: string | null;
   notes?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -870,6 +893,7 @@ export interface LoginRequestDto {
   username: string;
   password: string;
   hp_input?: string; // Honeypot field for bot prevention (matching patroli.site login.php)
+  portal?: 'ADMIN' | 'FIELD';
 }
 
 export interface LoginResponseDto {

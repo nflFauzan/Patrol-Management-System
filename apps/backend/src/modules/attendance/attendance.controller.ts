@@ -33,8 +33,15 @@ export class AttendanceController {
   async getHistory(
     @CurrentUser() user: User,
     @Query('limit') limit?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
   ): Promise<Attendance[]> {
-    return this.attendanceService.getUserHistory(user.id, limit ? parseInt(limit, 10) : 30);
+    return this.attendanceService.getUserHistory(
+      user.id,
+      limit ? parseInt(limit, 10) : 30,
+      dateFrom,
+      dateTo,
+    );
   }
 
   @Get('monitoring-matrix')

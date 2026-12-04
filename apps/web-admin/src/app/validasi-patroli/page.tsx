@@ -3,28 +3,21 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../lib/AuthContext';
+import { hasAdminPortalAccess } from '@patrol/types';
 import { Loader2 } from 'lucide-react';
 
 export default function ValidasiPatroliRedirectRoute() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
 
   useEffect(() => {
-    const perms = user?.permissions || [];
-    const role = (user?.role as string) || '';
-    const isAdmin =
-      role === 'ADMIN_SUPER' ||
-      role === 'OPS_MANAGER' ||
-      role === 'SITE_SUPERVISOR' ||
-      role === 'HRD_PAYROLL' ||
-      perms.includes('ADMIN:DASHBOARD_ACCESS');
-
-    if (isAdmin) {
+    if (isLoading) return;
+    if (hasAdminPortalAccess(user)) {
       router.replace('/monitoring-patroli');
     } else {
-      window.location.href = '/pwa';
+      router.replace('/login?unauthorized=field');
     }
-  }, [user, router]);
+  }, [user, isLoading, router]);
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center text-white">

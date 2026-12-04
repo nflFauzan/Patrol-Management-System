@@ -42,19 +42,20 @@ export const CommanderReportPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans select-none pb-8 text-slate-800">
-      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-3 border-b border-slate-300/60 flex items-center justify-between">
+    <div className="min-h-screen bg-[#E5E9EE] flex flex-col font-sans pb-10 text-slate-800">
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('/validasi-patroli/')}
-          className="p-1.5 rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
+          aria-label="Kembali ke Beranda"
+          onClick={() => navigate('/dashboard')}
+          className="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300 shadow-skeuo-button-secondary text-slate-700 active:scale-95 transition"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
         <span className="font-extrabold text-sm text-slate-800 tracking-tight">
           Laporan Komandan Regu (Danru)
         </span>
-        <div className="w-8" />
+        <div className="w-11" />
       </header>
 
       <main className="px-4 pt-4 max-w-md mx-auto w-full flex-1">
@@ -149,7 +150,7 @@ export const CommanderReportPage: React.FC = () => {
               <SkeuomorphicButton
                 type="button"
                 variant="secondary"
-                onClick={() => navigate('/validasi-patroli/')}
+                onClick={() => navigate('/dashboard')}
               >
                 Batal
               </SkeuomorphicButton>
@@ -187,7 +188,7 @@ export const CommanderReportPage: React.FC = () => {
               className="w-full"
               onClick={() => {
                 setShowSuccessModal(false);
-                navigate('/validasi-patroli/');
+                navigate('/dashboard');
               }}
             >
               OK
