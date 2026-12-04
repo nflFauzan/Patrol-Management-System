@@ -434,4 +434,99 @@ test.describe('Audit Remediation Verification — Web Admin RBAC & PWA Field App
     const floorBtn = page.getByRole('button', { name: 'Lantai bersih & dipel' });
     await expect(floorBtn.locator('span')).toHaveClass(/text-slate-600/);
   });
+
+  test('4. Web Admin Dashboard Bento Grid stays bounded without blank gap when 12 notifications render', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setupApiMocks(page, 'admin');
+
+    // Override dashboard endpoints using RegExp so query strings (?limit=10, ?includeInactive=true) match cleanly
+    await page.route(/\/api\/v1\/dashboard\/summary/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          totalPersonnel: 10,
+          totalSites: 3,
+          totalCheckpoints: 7,
+          attendanceToday: { hadir: 0, totalPersonnel: 10, percentageStr: '0%' },
+          activePatrol: { count: 0 },
+          divisionCheckpointCounts: { security: 5, cleaning: 2 },
+          activeDriverTrips: 0,
+        }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/dashboard\/notifications/, async (route) => {
+      const items = Array.from({ length: 12 }, (_, idx) => ({
+        id: `notif-${idx + 1}`,
+        type: idx % 2 === 0 ? 'PANIC' : 'PATROL',
+        title: idx % 2 === 0 ? `SOS Darurat: Petugas ${idx + 1}` : `Patroli: Pos ${idx + 1}`,
+        subtitle: 'Kantor Pusat & Operasional Bogor',
+        time: idx < 3 ? '20:05 WIB' : '04 Dec, 23:12 WIB',
+        link: idx % 2 === 0 ? '/emergency' : '/monitoring-patroli',
+      }));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(items) });
+    });
+
+    await page.route(/\/api\/v1\/dashboard\/patrol-activity/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+
+    await page.route(/\/api\/v1\/sites/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'site-inactive-monas', code: 'MNS', name: 'Test Monas Nonaktif', latitude: -6.175392, longitude: 106.827153, isActive: false },
+          { id: 'site-1', code: 'HQ', name: 'Kantor Pusat Bogor', latitude: -6.564061, longitude: 106.81032, isActive: true },
+          { id: 'site-2', code: 'LOG', name: 'Gudang Logistik Sentul', latitude: -6.54, longitude: 106.85, isActive: true },
+          { id: 'site-3', code: 'FCT', name: 'Pabrik Cibinong', latitude: -6.48, longitude: 106.84, isActive: true },
+        ]),
+      });
+    });
+
+    // Login as admin and visit /dashboard
+    await page.goto(`${ADMIN_URL}/login`, { waitUntil: 'networkidle' });
+    await page.getByPlaceholder('Masukkan username atau NIK').fill('admin');
+    await page.getByPlaceholder('Masukkan kata sandi').fill('admin123');
+    await page.getByRole('button', { name: 'Masuk ke Command Center' }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    await expect(page.getByText('SOS Darurat: Petugas 1', { exact: true })).toBeVisible();
+    // Dropdown only counts active sites (3 Site, not 4)
+    await expect(page.locator('select option[value="ALL"]')).toHaveText('Semua Fasilitas (3 Site)');
+
+    const bentoMetrics = await page.evaluate(() => {
+      const chartHeading = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent?.trim() === 'Aktivitas Patroli');
+      const mapHeading = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent?.trim() === 'Peta Lokasi Patroli');
+      const notifHeading = Array.from(document.querySelectorAll('h2')).find((h) => h.textContent?.trim() === 'Notifikasi Terbaru');
+
+      const chartCard = chartHeading?.closest('div.flex-col') as HTMLElement | null;
+      const mapCard = mapHeading?.closest('div.flex-col') as HTMLElement | null;
+      const notifCard = notifHeading?.closest('div.flex-col') as HTMLElement | null;
+
+      const chartHeaderBar = chartHeading?.parentElement?.parentElement as HTMLElement | null;
+      const chartBodyBox = chartHeaderBar?.nextElementSibling as HTMLElement | null;
+      const gapBetweenHeaderAndChart =
+        chartHeaderBar && chartBodyBox
+          ? Math.round(chartBodyBox.getBoundingClientRect().top - chartHeaderBar.getBoundingClientRect().bottom)
+          : 999;
+
+      const notifList = notifCard?.querySelector('.overflow-y-auto') as HTMLElement | null;
+
+      return {
+        chartH: chartCard ? Math.round(chartCard.getBoundingClientRect().height) : 0,
+        mapH: mapCard ? Math.round(mapCard.getBoundingClientRect().height) : 0,
+        notifH: notifCard ? Math.round(notifCard.getBoundingClientRect().height) : 0,
+        gapBetweenHeaderAndChart,
+        notifScrollable: notifList ? notifList.scrollHeight > notifList.clientHeight : false,
+      };
+    });
+
+    expect(bentoMetrics.chartH).toBeLessThanOrEqual(360);
+    expect(bentoMetrics.chartH).toBe(bentoMetrics.mapH);
+    expect(bentoMetrics.mapH).toBe(bentoMetrics.notifH);
+    expect(bentoMetrics.gapBetweenHeaderAndChart).toBeLessThanOrEqual(24);
+    expect(bentoMetrics.notifScrollable).toBe(true);
+  });
 });

@@ -18,6 +18,7 @@ export interface NotificationItem {
 export const NotificationPanel: React.FC<{ items?: (NotificationItem | DashboardNotificationItem)[] }> = ({
   items = [],
 }) => {
+  const safeItems = Array.isArray(items) ? items : [];
   const getIconConfig = (type: NotificationItem['type']) => {
     switch (type) {
       case 'PANIC':
@@ -44,43 +45,44 @@ export const NotificationPanel: React.FC<{ items?: (NotificationItem | Dashboard
   };
 
   return (
-    <SurfaceCard variant="elevated" padding="md" className="flex flex-col justify-between h-full">
+    <SurfaceCard variant="elevated" padding="md" className="flex flex-col h-full min-h-0">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+      <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
             Notifikasi Terbaru
           </h2>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-500 truncate">
             Pemberitahuan darurat dan log aktivitas real-time
           </p>
         </div>
         <Link
           href="/emergency"
-          className="text-xs font-semibold text-sky-600 hover:text-sky-700 transition"
+          className="text-xs font-semibold text-sky-600 hover:text-sky-700 transition whitespace-nowrap shrink-0 pt-0.5"
         >
           Lihat Semua
         </Link>
       </div>
 
       {/* List or Empty State */}
-      {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+      {safeItems.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-10 text-slate-400">
           <Bell className="w-7 h-7 text-slate-300 mb-2" />
           <p className="text-xs font-semibold text-slate-600">Belum ada notifikasi hari ini</p>
           <p className="text-[10px] text-slate-400 mt-0.5">Aktivitas real-time akan muncul di sini</p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 mt-2">
-          {items.map((item) => {
+        <div className="divide-y divide-slate-100 mt-2 flex-1 min-h-0 max-h-[260px] xl:max-h-none overflow-y-auto pr-1">
+          {safeItems.map((item) => {
             const config = getIconConfig(item.type);
             const Icon = config.icon;
+            const cleanTitle = String(item.title || '').replace(/^🚨\s*/, '');
 
             return (
               <Link
                 key={item.id}
                 href={item.link || '#'}
-                className="py-2.5 first:pt-1 last:pb-1 -mx-2 px-2 rounded-xl flex items-center justify-between hover:bg-slate-50/90 transition group select-none"
+                className="py-2.5 first:pt-1 last:pb-1 px-2 rounded-xl flex items-center justify-between hover:bg-slate-50/90 transition group"
               >
                 <div className="flex items-center space-x-3 min-w-0">
                   <div
@@ -90,7 +92,7 @@ export const NotificationPanel: React.FC<{ items?: (NotificationItem | Dashboard
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-800 truncate group-hover:text-sky-700 transition">
-                      {item.title}
+                      {cleanTitle}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
                       {item.subtitle}

@@ -88,13 +88,32 @@ export default function DashboardPage() {
     filteredCheckpoints.filter((c) => c.category === 'Cleaning Service').length;
   const driverArmada = dashboardSummary?.activeDriverTrips ?? 0;
 
+  const activeSites = useMemo(
+    () => sites.filter((s) => s.isActive !== false),
+    [sites],
+  );
+
+  const targetMapSite = useMemo(
+    () =>
+      (selectedSiteId === 'ALL'
+        ? activeSites[0]
+        : activeSites.find((s) => s.id === selectedSiteId)) ??
+      activeSites[0] ??
+      sites[0],
+    [activeSites, sites, selectedSiteId],
+  );
+
   // Map preview coordinates from actual sites and checkpoints
   const mapCheckpoints = useMemo(() => {
-    const pendingIds = new Set(
-      shiftCompliance?.pendingCheckpoints.map((p) => p.checkpointId) ?? [],
-    );
+    const pendingList = Array.isArray(shiftCompliance?.pendingCheckpoints)
+      ? shiftCompliance.pendingCheckpoints
+      : [];
+    const pendingIds = new Set(pendingList.map((p) => p.checkpointId));
     return filteredCheckpoints.slice(0, 20).map((cp) => {
-      const parentSite = sites.find((s) => s.id === cp.siteId);
+      const parentSite =
+        activeSites.find((s) => s.id === cp.siteId) ??
+        sites.find((s) => s.id === cp.siteId) ??
+        targetMapSite;
       return {
         id: cp.id,
         name: cp.name,
@@ -103,15 +122,15 @@ export default function DashboardPage() {
         status: pendingIds.has(cp.id) ? 'Pending' : 'Active',
       };
     });
-  }, [filteredCheckpoints, sites, shiftCompliance]);
+  }, [filteredCheckpoints, activeSites, sites, targetMapSite, shiftCompliance]);
 
   return (
-    <div className="space-y-6 pb-12 font-sans select-none">
+    <div className="space-y-6 pb-12 font-sans">
       {/* 1. HERO WELCOME BANNER */}
       <DashboardHeroBanner userName={currentUserName} userRole={user?.role} />
 
       {/* 2. 5 STAT CARDS ROW */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-4">
         {/* Total Personel */}
         <DashboardStatCard
           title="Total Personel"
@@ -143,7 +162,7 @@ export default function DashboardPage() {
         <DashboardStatCard
           title="Absensi Hari Ini"
           value={absensiHariIni}
-          trend={dashboardSummary ? `${dashboardSummary.attendanceToday.hadir} Hadir` : undefined}
+          trend={dashboardSummary?.attendanceToday ? `${dashboardSummary.attendanceToday.hadir ?? 0} Hadir` : undefined}
           trendDirection="up"
           isLoading={dashboardSummary === null}
           icon={CheckCircle2}
@@ -159,38 +178,38 @@ export default function DashboardPage() {
           isLoading={dashboardSummary === null}
           icon={Activity}
           iconVariant="sky"
-          className="col-span-2 sm:col-span-1"
+          className="col-span-2 sm:col-span-2 xl:col-span-1"
         />
       </div>
 
       {/* 3. THREE-COLUMN BENTO GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-stretch">
         {/* Column 1: Aktivitas Patroli Line Chart */}
-        <div className="h-full">
+        <div className="min-w-0 md:h-[330px] xl:h-[340px]">
           <DashboardActivityChart data={patrolActivity} />
         </div>
 
         {/* Column 2: Peta Lokasi Patroli Live Map Preview */}
-        <div className="h-full">
+        <div className="min-w-0 md:h-[330px] xl:h-[340px]">
           <DashboardMapPreview
             checkpoints={mapCheckpoints}
-            centerLat={sites[0]?.latitude}
-            centerLng={sites[0]?.longitude}
+            centerLat={targetMapSite?.latitude}
+            centerLng={targetMapSite?.longitude}
           />
         </div>
 
         {/* Column 3: Notifikasi Terbaru Feed */}
-        <div className="h-full">
+        <div className="min-w-0 md:col-span-2 xl:col-span-1 xl:h-[340px]">
           <NotificationPanel items={recentNotifications} />
         </div>
       </div>
 
       {/* 4. OPERATIONAL SCOPE CONTROLS & COMPLIANCE SECTION */}
       <SurfaceCard variant="elevated" padding="md" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-              Kepatuhan Jadwal & Kontrol Operasional
+              Kepatuhan Jadwal &amp; Kontrol Operasional
             </h2>
             <p className="text-[11px] text-slate-500">
               Filter cakupan fasilitas dan pengawasan putaran patroli per shift
@@ -205,10 +224,10 @@ export default function DashboardPage() {
                 onChange={(e) => setSelectedSiteId(e.target.value)}
                 className="appearance-none bg-slate-50 hover:bg-white text-slate-800 text-xs font-semibold pl-3 pr-8 py-2 rounded-xl border border-slate-200/90 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
               >
-                <option value="ALL">🏢 Semua Fasilitas ({sites.length} Site)</option>
-                {sites.map((site) => (
+                <option value="ALL">Semua Fasilitas ({activeSites.length} Site)</option>
+                {activeSites.map((site) => (
                   <option key={site.id} value={site.id}>
-                    📍 {site.name} ({site.code})
+                    {site.name} ({site.code})
                   </option>
                 ))}
               </select>
@@ -248,9 +267,9 @@ export default function DashboardPage() {
         </div>
 
         {/* Shift Progress & Pos Status */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start pt-1">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start pt-1">
           {/* Progress bar and time slots */}
-          <div className="lg:col-span-2 space-y-3">
+          <div className="xl:col-span-2 space-y-3 min-w-0">
             <div>
               <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
                 <span>Progres Putaran {shiftCompliance?.shiftName ?? `Shift ${activeShiftFilter}`}</span>
@@ -268,7 +287,7 @@ export default function DashboardPage() {
 
             {/* Grid Timeline */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-              {(shiftCompliance?.rounds ?? []).map((round) => (
+              {(Array.isArray(shiftCompliance?.rounds) ? shiftCompliance.rounds : []).map((round) => (
                 <div
                   key={round.roundNumber}
                   className={
@@ -311,20 +330,20 @@ export default function DashboardPage() {
             </div>
 
             {/* Pending Pos */}
-            {(shiftCompliance?.pendingCheckpoints ?? []).length > 0 && (
+            {Array.isArray(shiftCompliance?.pendingCheckpoints) && shiftCompliance.pendingCheckpoints.length > 0 && (
               <div className="mt-3 pt-3 border-t border-slate-100">
                 <div className="text-[11px] font-bold tracking-wider text-slate-400 uppercase mb-2">
                   Pos Memerlukan Tindak Lanjut Pemindaian:
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {shiftCompliance!.pendingCheckpoints.map((pos) => (
+                  {shiftCompliance.pendingCheckpoints.map((pos) => (
                     <div
                       key={pos.checkpointId}
-                      className="bg-amber-50/70 border border-amber-200/80 p-2.5 rounded-xl flex items-center justify-between text-xs"
+                      className="bg-amber-50/70 border border-amber-200/80 p-2.5 rounded-xl flex items-center justify-between gap-2 text-xs min-w-0"
                     >
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold text-slate-800 truncate">{pos.checkpointName}</div>
-                        <div className="text-[10px] text-slate-500 font-medium">
+                        <div className="text-[10px] text-slate-500 font-medium truncate">
                           Petugas: {pos.lastOfficerName ?? 'Belum ada scan'}
                         </div>
                       </div>

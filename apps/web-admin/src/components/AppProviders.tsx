@@ -79,7 +79,7 @@ const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
         />
       )}
 
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {!isFieldRoute && <AppHeader onMenuClick={() => setIsDrawerOpen(true)} />}
         <main
           className={

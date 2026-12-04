@@ -188,57 +188,59 @@ const isClockedOutToday = !!(activeAttendance && activeAttendance.clockInTime &&
 
     const siteDisplay = user?.siteName || 'Lokasi Tugas';
 
-    return (
-        <div className="w-full min-h-screen bg-[#E5E9EE] pb-28 text-slate-800 font-sans">
-          {/* Top Header App Bar */}
-                <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 py-2.5 border-b border-slate-300/60 flex items-center justify-between gap-2">
-                  <div className="flex items-center space-x-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white shadow-soft-xs border border-white/40 shrink-0">
-                      <Shield className="w-4 h-4 fill-white/20" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="font-extrabold text-sm text-slate-900 tracking-tight block truncate">
-                        Portal Lapangan
-                      </span>
-                      <span className="text-[10px] font-semibold text-slate-500 block truncate">
-                        PT Berdikari Maju Selaras
-                      </span>
-                    </div>
-                  </div>
+  return (
+    <div className="w-full min-h-screen bg-[#E5E9EE] pb-28 text-slate-800 font-sans">
+      {/* Top Header App Bar */}
+      <header className="sticky top-0 z-30 bg-[#E5E9EE]/90 backdrop-blur-md px-4 sm:px-6 py-2.5 border-b border-slate-300/60">
+        <div className="max-w-md md:max-w-3xl lg:max-w-5xl mx-auto w-full flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-sky-700 flex items-center justify-center text-white shadow-soft-xs border border-white/40 shrink-0">
+              <Shield className="w-4 h-4 fill-white/20" />
+            </div>
+            <div className="min-w-0">
+              <span className="font-extrabold text-sm text-slate-900 tracking-tight block truncate">
+                Portal Lapangan
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500 block truncate">
+                PT Berdikari Maju Selaras
+              </span>
+            </div>
+          </div>
 
-                      <div className="flex items-center space-x-2 shrink-0">
-                        <span className="text-[10px] font-bold bg-slate-900 text-white rounded-lg px-2.5 py-1.5 uppercase tracking-wider shadow-xs whitespace-nowrap">
-                          {divisionBadge}
-                        </span>
+          <div className="flex items-center space-x-2 shrink-0">
+            <span className="text-[10px] font-bold bg-slate-900 text-white rounded-lg px-2.5 py-1.5 uppercase tracking-wider shadow-xs whitespace-nowrap">
+              {divisionBadge}
+            </span>
 
-                        <button
-                          type="button"
-                          onClick={() => navigate('/activity-history')}
-                          className="relative w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300/80 shadow-skeuo-button-secondary text-slate-700 hover:text-slate-900 active:scale-95 transition"
-                          aria-label="Riwayat Kegiatan dan Notifikasi"
-                        >
-                          <Bell className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </header>
+            <button
+              type="button"
+              onClick={() => navigate('/activity-history')}
+              className="relative w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-300/80 shadow-skeuo-button-secondary text-slate-700 hover:text-slate-900 active:scale-95 transition"
+              aria-label="Riwayat Kegiatan dan Notifikasi"
+            >
+              <Bell className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </header>
 
-                    {/* Offline Status & Pending Sync Bar */}
-                    <OfflineStatusBar />
+      {/* Offline Status & Pending Sync Bar */}
+      <OfflineStatusBar />
 
-                    {/* Main Content Area */}
-                    <main className="px-4 pt-4 space-y-4 max-w-md mx-auto">
-                      {/* Hero Greeting Section */}
-                      <div className="pt-1">
-                        <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                          {getTimeGreetingWib()}, {displayName}
-                        </h1>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Pastikan Anda sudah absen masuk dan mengikuti SOP shift hari ini.
-                        </p>
-                      </div>
+      {/* Main Content Area */}
+      <main className="px-4 sm:px-6 pt-4 space-y-4 max-w-md md:max-w-3xl lg:max-w-5xl mx-auto">
+        {/* Hero Greeting Section */}
+        <div className="pt-1">
+          <h1 className="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight">
+            {getTimeGreetingWib()}, {displayName}
+          </h1>
+          <p className="text-xs md:text-sm text-slate-500 mt-0.5">
+            Pastikan Anda sudah absen masuk dan mengikuti SOP shift hari ini.
+          </p>
+        </div>
 
-                      {/* 2x2 Operational Stat Grid */}
-                      <div className="grid grid-cols-2 gap-3">
+        {/* 2x2 Mobile / 4-col Desktop Operational Stat Grid */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
                         {/* Card 1: Lokasi Tugas */}
                         <SurfaceCard className="p-3.5 flex items-center space-x-3">
                           <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
@@ -347,8 +349,10 @@ const isClockedOutToday = !!(activeAttendance && activeAttendance.clockInTime &&
                                           </button>
         )}
 
-                                          {/* Primary Operational Action Grid */}
-                                          <SurfaceCard className="p-4 space-y-3">
+        {/* Desktop 2-column split for Actions and Activity Feed */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          {/* Primary Operational Action Grid */}
+          <SurfaceCard className="p-4 space-y-3 md:col-span-7">
                                               <div className="flex items-center justify-between gap-2 pb-1">
                                                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                                                   Menu Tugas Utama
@@ -449,8 +453,8 @@ const isClockedOutToday = !!(activeAttendance && activeAttendance.clockInTime &&
                                               )}
                                           </SurfaceCard>
 
-                                          {/* Real Recent Activity Feed */}
-                                          <SurfaceCard className="p-4 space-y-3">
+          {/* Real Recent Activity Feed */}
+          <SurfaceCard className="p-4 space-y-3 md:col-span-5">
                                             <div className="flex items-center justify-between pb-1">
                                               <h2 className="text-xs font-bold text-slate-800">Aktivitas Terbaru</h2>
                                               <button
@@ -501,11 +505,12 @@ const isClockedOutToday = !!(activeAttendance && activeAttendance.clockInTime &&
                                                       ))}
                                                     </div>
           )}
-                                                </SurfaceCard>
-                                              </main>
+        </SurfaceCard>
+        </div>
+      </main>
 
-                                                {/* Pinned Bottom Navigation Bar */}
-                                                <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-soft-lg px-2 py-1 pb-[env(safe-area-inset-bottom)] flex items-center justify-around max-w-md mx-auto">
+      {/* Pinned Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-soft-lg px-2 py-1 pb-[env(safe-area-inset-bottom)] flex items-center justify-around max-w-md md:max-w-3xl lg:max-w-5xl mx-auto md:rounded-t-2xl md:border-x">
                                                   <button
                                                     type="button"
                                                     onClick={() => setActiveTab('beranda')}

@@ -100,15 +100,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onMenuClick }) => {
             <Menu className="w-5 h-5" />
           </button>
 
-          <div className="hidden sm:flex items-center space-x-1.5 text-xs text-slate-500 font-medium">
+          <div className="hidden sm:flex items-center space-x-1.5 text-xs text-slate-500 font-medium whitespace-nowrap">
             <span>{breadcrumb.domain}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="text-slate-900 font-semibold">{breadcrumb.page}</span>
           </div>
         </div>
 
         {/* Center: Recessed Inset Search Well (as in reference image) */}
-        <div className="flex-1 max-w-md hidden md:block">
+        <div className="flex-1 max-w-md min-w-[160px] hidden md:block">
           <div className="relative flex items-center">
             <Search className="w-4 h-4 absolute left-3.5 text-slate-400 pointer-events-none" />
             <input
@@ -120,10 +120,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onMenuClick }) => {
         </div>
 
         {/* Right Status Badges & User Profile */}
-        <div className="flex items-center space-x-3 text-xs">
+        <div className="flex items-center space-x-2.5 xl:space-x-3 text-xs shrink-0">
           {/* Shift Indicator Pill */}
-          <div className="hidden lg:inline-flex items-center space-x-1.5 bg-slate-100 px-3 py-1.5 rounded-full text-slate-600 font-medium text-[11px] border border-slate-200/60 shadow-2xs">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
+          <div className="hidden 2xl:inline-flex items-center space-x-1.5 bg-slate-100 px-3 py-1.5 rounded-full text-slate-600 font-medium text-[11px] border border-slate-200/60 shadow-2xs whitespace-nowrap">
+            <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <span>Shift Pagi (07:00 - 15:00)</span>
           </div>
 
@@ -149,7 +149,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onMenuClick }) => {
             </div>
             <div className="hidden xl:flex flex-col text-left">
               <span className="text-xs font-bold text-slate-900 leading-tight truncate max-w-[120px]">
-                {user?.fullName || 'Muhamad Naufal'}
+                {user?.fullName || 'Administrator'}
               </span>
               <span className="text-[10px] text-slate-500 font-medium capitalize truncate">
                 {user?.role?.replace('_', ' ').toLowerCase() || 'Administrator'}

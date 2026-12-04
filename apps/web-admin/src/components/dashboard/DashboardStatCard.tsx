@@ -63,31 +63,31 @@ export const DashboardStatCard: React.FC<DashboardStatCardProps> = ({
       variant="elevated"
       padding="none"
       className={clsx(
-        'p-4 sm:p-5 flex items-center justify-between transition-transform duration-150 hover:-translate-y-0.5',
+        'p-3.5 2xl:p-5 flex items-center justify-between min-w-0 transition-transform duration-150 hover:-translate-y-0.5',
         className
       )}
     >
-      <div className="flex items-center space-x-3.5">
+      <div className="flex items-center space-x-2.5 2xl:space-x-3.5 min-w-0 flex-1">
         <div
           className={clsx(
-            'w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm transition-all',
+            'w-10 h-10 2xl:w-12 2xl:h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm transition-all',
             iconTheme.container
           )}
         >
-          <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
+          <Icon className="w-5 h-5 2xl:w-6 2xl:h-6" />
         </div>
-        <div>
-          <div className="text-[11px] sm:text-xs font-semibold text-slate-500 tracking-tight">
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] 2xl:text-xs font-semibold text-slate-500 tracking-tight truncate">
             {title}
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight tabular-nums mt-0.5">
+          <div className="text-lg xl:text-xl 2xl:text-2xl font-extrabold text-slate-900 tracking-tight tabular-nums mt-0.5 truncate">
             {value}
           </div>
           {trend && (
-            <div className="flex items-center space-x-1 mt-1">
+            <div className="flex items-center space-x-1 mt-1 min-w-0">
               <span
                 className={clsx(
-                  'text-[10px] font-bold px-1.5 py-0.5 rounded-full inline-flex items-center',
+                  'text-[10px] font-bold px-1.5 py-0.5 rounded-full inline-flex items-center whitespace-nowrap max-w-full truncate',
                   trendDirection === 'up'
                     ? 'text-emerald-700 bg-emerald-50'
                     : trendDirection === 'down'

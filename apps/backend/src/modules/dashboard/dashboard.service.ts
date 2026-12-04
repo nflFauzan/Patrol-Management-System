@@ -322,9 +322,13 @@ export class DashboardService {
       SELECT * FROM (
         (SELECT 
           'sos-' || ea.id AS id, 'PANIC' AS type,
-          '🚨 Panic: ' || COALESCE(u.full_name, 'Petugas') AS title,
+          'SOS Darurat: ' || COALESCE(u.full_name, 'Petugas') AS title,
           COALESCE(s.name, 'Lokasi Darurat') AS subtitle,
-          to_char(ea.triggered_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB' AS time,
+          CASE
+            WHEN (ea.triggered_at AT TIME ZONE 'Asia/Jakarta')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+              THEN to_char(ea.triggered_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB'
+            ELSE to_char(ea.triggered_at AT TIME ZONE 'Asia/Jakarta', 'DD Mon, HH24:MI') || ' WIB'
+          END AS time,
           '/emergency' AS link,
           ea.triggered_at AS "createdAt"
         FROM emergency_alerts ea
@@ -336,8 +340,12 @@ export class DashboardService {
           'patrol-' || pl.id AS id, 'PATROL' AS type,
           'Patroli: ' || COALESCE(c.name, 'Pos Checkpoint') AS title,
           COALESCE(u.full_name, 'Petugas') AS subtitle,
-          to_char(pl.scanned_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB' AS time,
-          '/validasi-patroli' AS link,
+          CASE
+            WHEN (pl.scanned_at AT TIME ZONE 'Asia/Jakarta')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+              THEN to_char(pl.scanned_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB'
+            ELSE to_char(pl.scanned_at AT TIME ZONE 'Asia/Jakarta', 'DD Mon, HH24:MI') || ' WIB'
+          END AS time,
+          '/monitoring-patroli' AS link,
           pl.scanned_at AS "createdAt"
         FROM patrol_logs pl
         LEFT JOIN checkpoints c ON pl.checkpoint_id = c.id
@@ -348,7 +356,11 @@ export class DashboardService {
           'att-' || a.id AS id, 'ATTENDANCE' AS type,
           'Absensi Masuk: ' || COALESCE(u.full_name, 'Personel') AS title,
           COALESCE(s.name, 'Site') AS subtitle,
-          to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB' AS time,
+          CASE
+            WHEN (a.clock_in_at AT TIME ZONE 'Asia/Jakarta')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+              THEN to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB'
+            ELSE to_char(a.clock_in_at AT TIME ZONE 'Asia/Jakarta', 'DD Mon, HH24:MI') || ' WIB'
+          END AS time,
           '/absensi' AS link,
           a.clock_in_at AS "createdAt"
         FROM attendances a
@@ -361,7 +373,11 @@ export class DashboardService {
           'bc-' || bm.id AS id, 'BROADCAST' AS type,
           COALESCE(bm.title, 'Pesan Siaran') AS title,
           SUBSTRING(bm.message FROM 1 FOR 40) AS subtitle,
-          to_char(bm.created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB' AS time,
+          CASE
+            WHEN (bm.created_at AT TIME ZONE 'Asia/Jakarta')::date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date
+              THEN to_char(bm.created_at AT TIME ZONE 'Asia/Jakarta', 'HH24:MI') || ' WIB'
+            ELSE to_char(bm.created_at AT TIME ZONE 'Asia/Jakarta', 'DD Mon, HH24:MI') || ' WIB'
+          END AS time,
           '/pesan-siaran' AS link,
           bm.created_at AS "createdAt"
         FROM broadcast_messages bm

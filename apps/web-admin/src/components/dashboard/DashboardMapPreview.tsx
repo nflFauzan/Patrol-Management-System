@@ -104,8 +104,26 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
           .addTo(map)
           .bindPopup('<b>Pos Komando Utama</b><br/>Area Sentral Site');
 
+        // Spread checkpoints sharing identical site coordinates on a small ring so markers remain distinct
+        const coordGroups = new Map<string, number>();
+        const positionedCheckpoints = checkpoints.map((cp) => {
+          const key = `${cp.lat.toFixed(5)},${cp.lng.toFixed(5)}`;
+          const idx = coordGroups.get(key) ?? 0;
+          coordGroups.set(key, idx + 1);
+          if (idx === 0 && (Math.abs(cp.lat - lat) > 0.00005 || Math.abs(cp.lng - lng) > 0.00005)) {
+            return cp;
+          }
+          const angle = ((idx + 1) * 2 * Math.PI) / Math.max(checkpoints.length, 6);
+          const radius = 0.00022;
+          return {
+            ...cp,
+            lat: cp.lat + Math.sin(angle) * radius,
+            lng: cp.lng + Math.cos(angle) * radius,
+          };
+        });
+
         // Draw Route Polyline
-        const latLngs = checkpoints.map((cp) => [cp.lat, cp.lng] as [number, number]);
+        const latLngs = positionedCheckpoints.map((cp) => [cp.lat, cp.lng] as [number, number]);
         if (latLngs.length > 1) {
           L.polyline(latLngs, {
             color: '#38BDF8',
@@ -116,7 +134,7 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
         }
 
         // Add Checkpoint Markers
-        checkpoints.forEach((cp) => {
+        positionedCheckpoints.forEach((cp) => {
           const marker = L.marker([cp.lat, cp.lng], {
             icon: createMarkerIcon(cp.status === 'Active'),
           }).addTo(map);
@@ -125,6 +143,7 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
 
         mapInstanceRef.current = map;
         setMapReady(true);
+        requestAnimationFrame(() => map.invalidateSize());
       } catch (err) {
         console.error('Failed to init dashboard map preview:', err);
       }
@@ -132,8 +151,21 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
 
     initMap();
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      });
+      resizeObserver.observe(mapContainerRef.current);
+    }
+
     return () => {
       isMounted = false;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -150,26 +182,27 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
   };
 
   return (
-    <SurfaceCard variant="elevated" padding="md" className="flex flex-col justify-between h-full isolate relative z-0">
+    <SurfaceCard variant="elevated" padding="md" className="flex flex-col h-full min-h-0 isolate relative z-0">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+      <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight truncate">
             Peta Lokasi Patroli
           </h2>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-500 truncate">
             Persebaran rute dan pos checkpoint aktif
           </p>
         </div>
-        <div className="flex items-center space-x-2">
-          <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+        <div className="flex items-center space-x-2 shrink-0">
+          <span className="inline-flex items-center space-x-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span>Live</span>
           </span>
           <Link
-            href="/validasi-patroli"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+            href="/monitoring-patroli"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
             title="Buka Peta Penuh"
+            aria-label="Buka Peta Penuh"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </Link>
@@ -177,7 +210,7 @@ export const DashboardMapPreview: React.FC<DashboardMapPreviewProps> = ({
       </div>
 
       {/* Map Canvas */}
-      <div className="relative mt-4 w-full h-[210px] rounded-xl overflow-hidden border border-slate-200 shadow-inner bg-slate-100">
+      <div className="relative mt-4 w-full flex-1 min-h-[220px] rounded-xl overflow-hidden border border-slate-200 shadow-inner bg-slate-100">
         <div ref={mapContainerRef} className="w-full h-full" />
 
         {/* Empty state overlay when checkpoints empty */}

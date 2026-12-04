@@ -10,7 +10,7 @@ interface DashboardHeroBannerProps {
 }
 
 export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
-  userName = 'Muhamad Naufal',
+  userName = 'Administrator',
 }) => {
   const [timeString, setTimeString] = useState<string>('09:24 WIB');
   const [dateString, setDateString] = useState<string>('Senin, 10 November 2025');
@@ -50,8 +50,8 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
     >
       <div className="relative z-10 px-6 py-6 sm:px-8 sm:py-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         {/* Left: Greeting */}
-        <div className="max-w-md">
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight">
+        <div className="max-w-lg min-w-0">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
             Selamat Datang, <br className="hidden sm:inline" />
             <span className="text-sky-700">{userName}!</span>
           </h1>
@@ -61,7 +61,7 @@ export const DashboardHeroBanner: React.FC<DashboardHeroBannerProps> = ({
         </div>
 
         {/* Center: Visual Artwork Silhouette */}
-        <div className="hidden lg:flex items-center justify-center relative w-72 h-28">
+        <div className="hidden xl:flex items-center justify-center relative w-72 h-28 shrink-0">
           {/* Facility background silhouette */}
           <svg
             viewBox="0 0 260 100"

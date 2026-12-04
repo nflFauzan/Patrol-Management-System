@@ -91,4 +91,41 @@ describe('DashboardService', () => {
     expect(result.rounds[0].scannedCount).toBe(1);
     expect(result.rounds[0].scannedCount).toBeLessThanOrEqual(result.totalCheckpoints);
   });
+
+  describe('getRecentNotifications()', () => {
+    it('formats cross-day timestamps in SQL, avoids emoji prefix on PANIC, and links PATROL to /monitoring-patroli', async () => {
+      dbMock.query.mockResolvedValueOnce([
+        {
+          id: 'sos-1',
+          type: 'PANIC',
+          title: 'SOS Darurat: Akmal Subagja',
+          subtitle: 'Kantor Pusat',
+          time: '04 Dec, 18:20 WIB',
+          link: '/emergency',
+          createdAt: '2026-12-04T11:20:00.000Z',
+        },
+        {
+          id: 'patrol-1',
+          type: 'PATROL',
+          title: 'Patroli: Lobby Lt 1',
+          subtitle: 'Hendra',
+          time: '08:15 WIB',
+          link: '/monitoring-patroli',
+          createdAt: '2026-12-05T01:15:00.000Z',
+        },
+      ]);
+
+      const items = await service.getRecentNotifications(10);
+      const executedSql: string = dbMock.query.mock.calls[0][0];
+
+      expect(executedSql).not.toContain('🚨');
+      expect(executedSql).toContain('SOS Darurat: ');
+      expect(executedSql).not.toContain("'/validasi-patroli'");
+      expect(executedSql).toContain("'/monitoring-patroli'");
+      expect(executedSql).toContain('DD Mon, HH24:MI');
+      expect(items).toHaveLength(2);
+      expect(items[0].title).toBe('SOS Darurat: Akmal Subagja');
+      expect(items[1].link).toBe('/monitoring-patroli');
+    });
+  });
 });
