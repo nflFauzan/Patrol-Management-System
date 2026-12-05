@@ -11,15 +11,18 @@ declare let self: ServiceWorkerGlobalScope & {
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST || []);
 
+// Cache ONLY safe field-operational read endpoints (never cache payroll, users PII, audit-logs, or signed media)
+const SAFE_OFFLINE_API_PATTERN = /^\/api\/v1\/(sites|checkpoints|attendance\/today|handovers\/open-issues)/i;
+
 registerRoute(
-  ({ url }) => /\/api\/v1\/.*/i.test(url.pathname) || /^https:\/\/.*\/api\/v1\/.*/i.test(url.href),
+  ({ url, request }) => request.method === 'GET' && SAFE_OFFLINE_API_PATTERN.test(url.pathname),
   new NetworkFirst({
-    cacheName: 'api-cache',
+    cacheName: 'field-ops-api-cache',
     networkTimeoutSeconds: 5,
     plugins: [
       new ExpirationPlugin({
-        maxEntries: 50,
-        maxAgeSeconds: 60 * 60 * 24,
+        maxEntries: 40,
+        maxAgeSeconds: 60 * 60 * 12,
       }),
     ],
   }),
@@ -34,11 +37,11 @@ self.addEventListener('push', (event: PushEvent) => {
   }
 
   const title = payload.officerName
-    ? `🚨 DARURAT SOS: ${payload.officerName} (${payload.siteName || 'Pos'})`
-    : '🚨 ALARM DARURAT SOS!';
+    ? `DARURAT SOS: ${payload.officerName} (${payload.siteName || 'Pos'})`
+    : 'ALARM DARURAT SOS';
 
   const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean; actions?: any[] } = {
-    body: `${payload.division || 'Petugas'} membutuhkan bantuan segera!\nLokasi: ${payload.siteName || '-'}`,
+    body: `${payload.division || 'Petugas'} membutuhkan bantuan segera.\nLokasi: ${payload.siteName || '-'}`,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: 'sos-emergency',
@@ -46,7 +49,7 @@ self.addEventListener('push', (event: PushEvent) => {
     requireInteraction: true,
     vibrate: [500, 200, 500, 200, 800],
     data: {
-      url: '/validasi-patroli/',
+      url: '/darurat-sos',
       mapsUrl: payload.mapsUrl || null,
     },
     actions: [
@@ -61,7 +64,7 @@ self.addEventListener('push', (event: PushEvent) => {
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
   const data = (event.notification.data || {}) as { url?: string; mapsUrl?: string | null };
-  const targetUrl = event.action === 'open_map' && data.mapsUrl ? data.mapsUrl : data.url || '/validasi-patroli/';
+  const targetUrl = event.action === 'open_map' && data.mapsUrl ? data.mapsUrl : data.url || '/darurat-sos';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {

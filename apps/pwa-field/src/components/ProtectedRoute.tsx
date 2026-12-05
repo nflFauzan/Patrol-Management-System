@@ -6,17 +6,22 @@ import { Loader2, ShieldAlert } from 'lucide-react';
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredPermission?: string;
+  allowedRoles?: string[];
 }
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermission }) => {
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  requiredPermission,
+  allowedRoles,
+}) => {
   const { user, isAuthenticated, isLoading, hasPermission } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#0d1527] flex flex-col items-center justify-center text-white">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-400 mb-2" />
-        <p className="text-xs text-slate-400 font-medium">Memverifikasi akses operasional...</p>
+      <div className="min-h-screen bg-[#0B0B0D] flex flex-col items-center justify-center text-[#F5F5F7]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#D4A84B] mb-2" />
+        <p className="text-xs text-[#A1A1A6] font-medium">Memverifikasi akses sistem...</p>
       </div>
     );
   }
@@ -25,19 +30,26 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requir
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (requiredPermission && !hasPermission(requiredPermission)) {
+  const roleAllowed =
+    !allowedRoles ||
+    allowedRoles.length === 0 ||
+    user.role === 'ADMIN_SUPER' ||
+    allowedRoles.includes(user.role);
+
+  if (!roleAllowed || (requiredPermission && !hasPermission(requiredPermission))) {
     return (
-      <div className="min-h-screen bg-[#0d1527] flex flex-col items-center justify-center p-6 text-center text-white">
-        <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mb-4 text-rose-400">
+      <div className="min-h-screen bg-[#0B0B0D] flex flex-col items-center justify-center p-6 text-center text-[#F5F5F7]">
+        <div className="w-16 h-16 rounded-[10px] bg-[#FF3B30]/10 border border-[#FF3B30]/30 flex items-center justify-center mb-4 text-[#FF3B30]">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h2 className="text-lg font-bold">Akses Tidak Diberikan</h2>
-        <p className="text-xs text-slate-400 mt-1 max-w-xs">
-          Akun Anda tidak memiliki izin untuk membuka fitur ini ({requiredPermission}).
+        <h2 className="text-lg font-semibold">Akses Tidak Diberikan</h2>
+        <p className="text-sm text-[#A1A1A6] mt-1 max-w-xs">
+          Peran akun Anda tidak memiliki izin untuk membuka halaman ini.
         </p>
         <button
+          type="button"
           onClick={() => window.history.back()}
-          className="mt-6 px-6 py-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white"
+          className="mt-6 min-h-[44px] px-6 py-2.5 rounded-[10px] bg-[#1A1A1D] border border-[#2E2E32] hover:bg-[#242428] text-sm font-medium text-[#F5F5F7]"
         >
           Kembali
         </button>

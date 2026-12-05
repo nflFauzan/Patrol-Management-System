@@ -1,305 +1,201 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SosListenerProvider } from './context/SosListenerContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ADMIN_ROLES, isAdminOrSupervisorRole } from './components/layout/UnifiedShell';
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
+import { FieldHomePage } from './pages/FieldHomePage';
 import { ClockInPage } from './pages/ClockInPage';
 import { ClockOutPage } from './pages/ClockOutPage';
 import { LeavePage } from './pages/LeavePage';
 import { AttendanceHistoryPage } from './pages/AttendanceHistoryPage';
-import { ActivityHistoryPage } from './pages/ActivityHistoryPage';
 import { PanicPage } from './pages/PanicPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PatrolScanPage } from './pages/PatrolScanPage';
-import { PatrolActivePage } from './pages/PatrolActivePage';
 import { DriverTripPage } from './pages/DriverTripPage';
-import { CommanderReportPage } from './pages/CommanderReportPage';
-import { ChiefReportPage } from './pages/ChiefReportPage';
-import { StaffActivityPage } from './pages/StaffActivityPage';
 import { CleaningChecklistPage } from './pages/CleaningChecklistPage';
+import { StaffActivityPage } from './pages/StaffActivityPage';
+import { HandoverPage } from './pages/HandoverPage';
+
+// Lazy-loaded Admin / Finance / Supervisor Command Center pages (excluded from initial mobile bundle)
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminPatrolPage = lazy(() => import('./pages/admin/AdminPatrolPage'));
+const AdminPayrollPage = lazy(() => import('./pages/admin/AdminPayrollPage'));
+const AdminAttendancePage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminAttendancePage })),
+);
+const AdminSosPage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminSosPage })),
+);
+const AdminLeavePage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminLeavePage })),
+);
+const AdminLocationsPage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminLocationsPage })),
+);
+const AdminEmployeesPage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminEmployeesPage })),
+);
+const AdminBroadcastPage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminBroadcastPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminSettingsPage })),
+);
+
+const LazyFallback = () => (
+  <div className="min-h-screen bg-[#0B0B0D] flex items-center justify-center text-[#D4A84B]">
+    <Loader2 className="w-7 h-7 animate-spin" />
+  </div>
+);
+
+const RoleHomeRouter: React.FC = () => {
+  const { user } = useAuth();
+  if (isAdminOrSupervisorRole(user?.role)) {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <AdminDashboardPage />
+      </Suspense>
+    );
+  }
+  return <FieldHomePage />;
+};
+
+const RoleTaskRouter: React.FC = () => {
+  const { user } = useAuth();
+  const div = (user?.division || 'SECURITY').toUpperCase();
+  if (div === 'DRIVER') return <DriverTripPage />;
+  if (div === 'CLEANING') return <CleaningChecklistPage />;
+  if (div === 'STAFF') return <StaffActivityPage />;
+  return <PatrolScanPage />;
+};
+
+const RoleSosRouter: React.FC = () => {
+  const { user } = useAuth();
+  if (isAdminOrSupervisorRole(user?.role)) {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <AdminSosPage />
+      </Suspense>
+    );
+  }
+  return <PanicPage />;
+};
+
+const ADMIN_ROLE_LIST = Array.from(ADMIN_ROLES);
 
 export default function App() {
   return (
     <AuthProvider>
       <SosListenerProvider>
         <BrowserRouter>
-        <Routes>
-          {/* Public Authentication Routes */}
-          <Route path="/login.php" element={<LoginPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Suspense fallback={<LazyFallback />}>
+            <Routes>
+              {/* Public Authentication (Zero .php routes) */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/" element={<Navigate to="/beranda" replace />} />
+              <Route path="/dashboard" element={<Navigate to="/beranda" replace />} />
 
-          {/* Root Redirects */}
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              {/* Unified Home */}
+              <Route
+                path="/beranda"
+                element={
+                  <ProtectedRoute>
+                    <RoleHomeRouter />
+                  </ProtectedRoute>
+                }
+              />
 
-          {/* Protected Operational Field Routes */}
-          <Route
-            path="/validasi-patroli"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/index.php"
-            element={
-              <ProtectedRoute>
-                <DashboardPage />
-              </ProtectedRoute>
-            }
-          />
+              {/* Field Officer Clean Semantic Routes */}
+              <Route path="/tugas" element={<ProtectedRoute><RoleTaskRouter /></ProtectedRoute>} />
+              <Route path="/riwayat" element={<ProtectedRoute><AttendanceHistoryPage /></ProtectedRoute>} />
+              <Route path="/profil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+              <Route path="/handover" element={<ProtectedRoute><HandoverPage /></ProtectedRoute>} />
+              <Route path="/clock-in" element={<ProtectedRoute><ClockInPage /></ProtectedRoute>} />
+              <Route path="/clock-out" element={<ProtectedRoute><ClockOutPage /></ProtectedRoute>} />
+              <Route path="/leave" element={<ProtectedRoute><LeavePage /></ProtectedRoute>} />
+              <Route path="/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
+              <Route path="/driver-trip" element={<ProtectedRoute><DriverTripPage /></ProtectedRoute>} />
+              <Route path="/cleaning-checklist" element={<ProtectedRoute><CleaningChecklistPage /></ProtectedRoute>} />
+              <Route path="/staff-activity" element={<ProtectedRoute><StaffActivityPage /></ProtectedRoute>} />
+              <Route path="/panic" element={<ProtectedRoute><PanicPage /></ProtectedRoute>} />
 
-          {/* Protected Individual Module Pages */}
-          <Route
-            path="/validasi-patroli/xxxxx_xx.php"
-            element={
-              <ProtectedRoute>
-                <ClockInPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxx.php"
-            element={
-              <ProtectedRoute>
-                <ClockOutPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxx.php"
-            element={
-              <ProtectedRoute>
-                <LeavePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxx.php"
-            element={
-              <ProtectedRoute>
-                <AttendanceHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ActivityHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <PanicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <PatrolScanPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/patrol-active"
-            element={
-              <ProtectedRoute>
-                <PatrolActivePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxxxx.php"
-            element={
-              <ProtectedRoute requiredPermission="DRIVER:MONITOR">
-                <DriverTripPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <CommanderReportPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ChiefReportPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/xxxxx_xxxxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <StaffActivityPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/validasi-patroli/cleaning-checklist"
-            element={
-              <ProtectedRoute>
-                <CleaningChecklistPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/cleaning-checklist"
-            element={
-              <ProtectedRoute>
-                <CleaningChecklistPage />
-              </ProtectedRoute>
-            }
-          />
+              {/* Shared / Role-Aware SOS */}
+              <Route path="/darurat-sos" element={<ProtectedRoute><RoleSosRouter /></ProtectedRoute>} />
 
-          {/* Legacy root alias routes */}
-          <Route
-            path="/xxxxx_xx.php"
-            element={
-              <ProtectedRoute>
-                <ClockInPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxx.php"
-            element={
-              <ProtectedRoute>
-                <ClockOutPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxx.php"
-            element={
-              <ProtectedRoute>
-                <LeavePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxx.php"
-            element={
-              <ProtectedRoute>
-                <AttendanceHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ActivityHistoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <PanicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ProfilePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <PatrolScanPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxxxx.php"
-            element={
-              <ProtectedRoute requiredPermission="DRIVER:MONITOR">
-                <DriverTripPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <CommanderReportPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <ChiefReportPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/xxxxx_xxxxxxxxxxxxxx.php"
-            element={
-              <ProtectedRoute>
-                <StaffActivityPage />
-              </ProtectedRoute>
-            }
-          />
+              {/* Admin / HR & Finance / Supervisor Lazy Routes */}
+              <Route
+                path="/absensi"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminAttendancePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/patroli"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminPatrolPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/izin-cuti"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminLeavePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/gaji"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN_SUPER', 'HRD_PAYROLL', 'SUPER_ADMIN']}>
+                    <AdminPayrollPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminLocationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/karyawan"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminEmployeesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/siaran"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminBroadcastPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/pengaturan"
+                element={
+                  <ProtectedRoute allowedRoles={['ADMIN_SUPER', 'HRD_PAYROLL', 'SUPER_ADMIN']}>
+                    <AdminSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
 
-          {/* Canonical Semantic Routes */}
-          <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-          <Route path="/clock-in" element={<ProtectedRoute><ClockInPage /></ProtectedRoute>} />
-          <Route path="/clock-out" element={<ProtectedRoute><ClockOutPage /></ProtectedRoute>} />
-          <Route path="/leave" element={<ProtectedRoute><LeavePage /></ProtectedRoute>} />
-          <Route path="/attendance-history" element={<ProtectedRoute><AttendanceHistoryPage /></ProtectedRoute>} />
-          <Route path="/activity-history" element={<ProtectedRoute><ActivityHistoryPage /></ProtectedRoute>} />
-          <Route path="/panic" element={<ProtectedRoute><PanicPage /></ProtectedRoute>} />
-          <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-          <Route path="/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
-          <Route path="/patrol-active" element={<ProtectedRoute><PatrolActivePage /></ProtectedRoute>} />
-          <Route path="/validasi-patroli/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
-          <Route path="/driver-trip" element={<ProtectedRoute requiredPermission="DRIVER:MONITOR"><DriverTripPage /></ProtectedRoute>} />
-          <Route path="/commander-report" element={<ProtectedRoute><CommanderReportPage /></ProtectedRoute>} />
-          <Route path="/chief-report" element={<ProtectedRoute><ChiefReportPage /></ProtectedRoute>} />
-          <Route path="/staff-activity" element={<ProtectedRoute><StaffActivityPage /></ProtectedRoute>} />
-
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/beranda" replace />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
       </SosListenerProvider>
     </AuthProvider>
   );
