@@ -129,7 +129,8 @@ export class CleaningService {
       params.push(siteId);
     }
 
-    sql += ` ORDER BY cc.inspected_at DESC LIMIT ${Math.min(limit, 100)}`;
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+    sql += ` ORDER BY cc.inspected_at DESC LIMIT ${safeLimit}`;
 
     return this.db.query(sql, params);
   }

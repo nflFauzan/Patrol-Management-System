@@ -2,6 +2,10 @@ import { Module, Controller, Get } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module';
 import { GatewayModule } from './modules/gateway/gateway.module';
+import { StorageModule } from './modules/storage/storage.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { PayrollModule } from './modules/payroll/payroll.module';
+import { HandoverModule } from './modules/handover/handover.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { SitesModule } from './modules/sites/sites.module';
 import { CheckpointsModule } from './modules/checkpoints/checkpoints.module';
@@ -14,7 +18,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { BroadcastModule } from './modules/broadcast/broadcast.module';
 import { UsersModule } from './modules/users/users.module';
 import { StaffModule } from './modules/staff/staff.module';
-import { LegacyModule } from './modules/legacy/legacy.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Controller('health')
@@ -38,6 +41,10 @@ export class HealthController {
       envFilePath: ['.env', '../../.env'],
     }),
     DatabaseModule,
+    StorageModule,
+    AuditModule,
+    PayrollModule,
+    HandoverModule,
     GatewayModule,
     AuthModule,
     UsersModule,
@@ -51,7 +58,6 @@ export class HealthController {
     ReportsModule,
     BroadcastModule,
     StaffModule,
-    LegacyModule,
     DashboardModule,
   ],
   controllers: [HealthController],

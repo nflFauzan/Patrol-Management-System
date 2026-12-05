@@ -1421,5 +1421,50 @@ export function parseCheckpointQrPayload(rawPayload: string): string {
   return trimmed;
 }
 
+// ============================================================================
+// LIVE TRACKING TYPES & SOCKET.IO EVENTS (SSOT)
+// ============================================================================
+
+export type LiveTrackingDivision = 'Security' | 'Cleaning Service' | 'Driver' | 'Staff';
+
+export const LIVE_TRACKING_EVENTS = {
+  LOCATION_EMIT: 'officer:location',
+  LOCATION_UPDATE: 'officer:location_update',
+  OFFICER_ONLINE: 'officer:online',
+  OFFICER_OFFLINE: 'officer:offline',
+  JOIN_TRACKING: 'tracking:join',
+  LEAVE_TRACKING: 'tracking:leave',
+} as const;
+
+export interface OfficerLocationInput {
+  siteId?: string;
+  lat: number;
+  lng: number;
+  heading?: number;
+  accuracy?: number;
+  timestamp?: string;
+}
+
+export interface OfficerLocationPayload {
+  officerId: string;
+  fullName: string;
+  division: LiveTrackingDivision;
+  siteId: string;
+  lat: number;
+  lng: number;
+  heading?: number;
+  accuracy?: number;
+  timestamp: string;
+}
+
+export interface OfficerPresencePayload {
+  officerId: string;
+  fullName?: string;
+  division?: LiveTrackingDivision;
+  siteId?: string;
+  timestamp: string;
+}
+
+
 
 

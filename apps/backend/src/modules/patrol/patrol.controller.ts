@@ -1,11 +1,13 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { PatrolService, RecordScanDto } from './patrol.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@patrol/types';
+import { User, UserRole } from '@patrol/types';
 
 @Controller('patrol')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class PatrolController {
   constructor(private patrolService: PatrolService) {}
 
@@ -42,6 +44,15 @@ export class PatrolController {
     return this.patrolService.getIncidentTickets(siteId);
   }
 
+  @Get('review-queue')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
+  async getReviewQueue(
+    @Query('siteId') siteId?: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.patrolService.getReviewQueue(siteId, limit);
+  }
+
   @Get('records')
   async getRecords(
     @Query('page') page?: number,
@@ -58,6 +69,7 @@ export class PatrolController {
   }
 
   @Post(':id/tl')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async updateTl(
     @Param('id') id: string,
     @Body('notes') notes?: string,
@@ -66,6 +78,7 @@ export class PatrolController {
   }
 
   @Patch('incidents/:id/resolve')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async resolveIncident(
     @Param('id') ticketId: string,
     @CurrentUser() user: User,

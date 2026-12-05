@@ -124,7 +124,7 @@ export class ReportsService {
     const endDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
 
     let usersSql = `
-      SELECT DISTINCT 
+      SELECT DISTINCT ON (u.id)
         u.id, u.full_name as "fullName", u.division, u.role,
         COALESCE(u.gaji_pokok, 3000000) as "gajiPokok",
         COALESCE(u.tunjangan, 500000) as "tunjangan",
@@ -152,7 +152,7 @@ export class ReportsService {
       userParams.push(query.division);
       pIdx++;
     }
-    usersSql += ` ORDER BY u.full_name ASC`;
+    usersSql += ` ORDER BY u.id, u.full_name ASC`;
 
     const users = await this.db.query<any>(usersSql, userParams);
 

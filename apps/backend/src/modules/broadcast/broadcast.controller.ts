@@ -1,11 +1,13 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { BroadcastService } from './broadcast.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User, BroadcastMessage } from '@patrol/types';
+import { User, UserRole, BroadcastMessage } from '@patrol/types';
 
 @Controller('broadcast')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class BroadcastController {
   constructor(private broadcastService: BroadcastService) {}
 
@@ -30,6 +32,7 @@ export class BroadcastController {
   }
 
   @Post()
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async create(
     @CurrentUser() user: User,
     @Body() body: { siteId?: string | null; content: string; title?: string; priority?: string },
@@ -38,6 +41,7 @@ export class BroadcastController {
   }
 
   @Put(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async update(
     @Param('id') id: string,
     @Body() body: { siteId?: string | null; content?: string; title?: string; priority?: string },
@@ -46,6 +50,7 @@ export class BroadcastController {
   }
 
   @Delete(':id')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async delete(@Param('id') id: string): Promise<{ success: boolean; id: string }> {
     return this.broadcastService.delete(id);
   }

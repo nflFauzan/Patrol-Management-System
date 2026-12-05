@@ -19,6 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserRole, User, ApproveUserDto, RejectUserDto } from '@patrol/types';
 
 @Controller('users')
@@ -99,7 +100,26 @@ export class UsersController {
     return this.usersService.assignUserRole(userId, roleId);
   }
 
+  private sanitizeSalaryIfNonFinance(target: User, caller?: User): User {
+    const canViewPayroll =
+      caller?.role === UserRole.ADMIN_SUPER ||
+      (caller?.role as string) === 'HRD_PAYROLL' ||
+      (caller?.role as string) === 'SUPER_ADMIN';
+    if (canViewPayroll) return target;
+    const {
+      gajiPokok,
+      tunjangan,
+      lemburPerJam,
+      potonganBpjs,
+      potonganAlpa,
+      potonganLupaAbsen,
+      ...safeUser
+    } = target as any;
+    return safeUser as User;
+  }
+
   @Get('id-card-batch')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async getIdCardBatch(
     @Query('siteId') siteId?: string,
     @Query('division') division?: string,
@@ -109,17 +129,25 @@ export class UsersController {
   }
 
   @Get()
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async getAll(
+    @CurrentUser() caller: User,
     @Query('siteId') siteId?: string,
     @Query('division') division?: string,
     @Query('search') search?: string,
   ): Promise<User[]> {
-    return this.usersService.findAll({ siteId, division, search });
+    const users = await this.usersService.findAll({ siteId, division, search });
+    return users.map((u) => this.sanitizeSalaryIfNonFinance(u, caller));
   }
 
   @Get(':id')
-  async getById(@Param('id') id: string): Promise<User> {
-    return this.usersService.findById(id);
+  @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
+  async getById(
+    @Param('id') id: string,
+    @CurrentUser() caller: User,
+  ): Promise<User> {
+    const user = await this.usersService.findById(id);
+    return this.sanitizeSalaryIfNonFinance(user, caller);
   }
 
   @Post()

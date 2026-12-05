@@ -22,15 +22,85 @@ export interface RecordScanDto {
   statusResult?: string; // 'Situasi Aman Terkendali' | 'Perlu Tindak Lanjut'
   notes?: string;
   photoKey?: string;
+  contextPhotoBase64?: string;
+  challengeType?: string;
+  idempotencyKey?: string;
   deviceTimestamp?: string;
 }
 
 @Injectable()
 export class PatrolService {
+  private readonly lastScanByUser = new Map<string, { lat: number; lng: number; scannedAtMs: number }>();
+
   constructor(
     private db: DatabaseService,
     private eventsGateway: EventsGateway,
   ) { }
+
+  evaluateVelocityAnomaly(
+    prev: { lat: number; lng: number; scannedAtMs: number } | undefined,
+    curLat: number,
+    curLng: number,
+    curAtMs: number,
+  ): { travelVelocityMps: number | null; fraudFlags: string[] } {
+    if (!prev || !Number.isFinite(curLat) || !Number.isFinite(curLng)) {
+      return { travelVelocityMps: null, fraudFlags: [] };
+    }
+    const elapsedSec = (curAtMs - prev.scannedAtMs) / 1000;
+    if (elapsedSec <= 0) {
+      return { travelVelocityMps: null, fraudFlags: [] };
+    }
+
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371000;
+    const dLat = toRad(curLat - prev.lat);
+    const dLon = toRad(curLng - prev.lng);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(prev.lat)) * Math.cos(toRad(curLat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const distanceMeters = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const velocityMps = Math.round((distanceMeters / elapsedSec) * 100) / 100;
+
+    const flags: string[] = [];
+    if ((distanceMeters >= 50 && velocityMps > 8) || (distanceMeters >= 30 && elapsedSec <= 5)) {
+      flags.push('VELOCITY_ANOMALY');
+    }
+    return { travelVelocityMps: velocityMps, fraudFlags: flags };
+  }
+
+  async getReviewQueue(siteId?: string, limit = 50) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+    const params: any[] = [];
+    let siteClause = '';
+    if (siteId) {
+      siteClause = ` AND p.site_id = $1`;
+      params.push(siteId);
+    }
+
+    return this.db.query(
+      `SELECT
+         p.id,
+         p.site_id AS "siteId",
+         s.name AS "siteName",
+         p.user_id AS "userId",
+         u.full_name AS "officerName",
+         u.division,
+         c.name AS "checkpointName",
+         p.scanned_at AS "scannedAt",
+         p.travel_velocity_mps AS "travelVelocityMps",
+         p.fraud_flags AS "fraudFlags",
+         p.context_photo_key AS "contextPhotoKey",
+         p.challenge_type AS "challengeType"
+       FROM patrol_logs p
+       JOIN users u ON u.id = p.user_id
+       JOIN sites s ON s.id = p.site_id
+       JOIN checkpoints c ON c.id = p.checkpoint_id
+       WHERE jsonb_array_length(COALESCE(p.fraud_flags, '[]'::jsonb)) > 0${siteClause}
+       ORDER BY p.scanned_at DESC
+       LIMIT ${safeLimit}`,
+      params,
+    );
+  }
 
   async getLogs(
     filterOrSiteId?:
@@ -184,17 +254,36 @@ export class PatrolService {
     // 3. Insert patrol log (preserving offline deviceTimestamp if provided)
     const statusResult = data.statusResult || 'Situasi Aman Terkendali';
     const savedPhotoKey = data.photoKey ? saveBase64Image(data.photoKey, 'patrol', userId) : null;
+    const savedContextKey = data.contextPhotoBase64
+      ? saveBase64Image(data.contextPhotoBase64, 'patrol_ctx', userId)
+      : null;
     const scannedAt = data.deviceTimestamp ? new Date(data.deviceTimestamp) : new Date();
+    const { travelVelocityMps, fraudFlags } = this.evaluateVelocityAnomaly(
+      this.lastScanByUser.get(userId),
+      data.latitude,
+      data.longitude,
+      scannedAt.getTime(),
+    );
+    if (!proximity?.isWithin && !fraudFlags.includes('OUTSIDE_GEOFENCE')) {
+      fraudFlags.push('OUTSIDE_GEOFENCE');
+    }
+    this.lastScanByUser.set(userId, {
+      lat: data.latitude,
+      lng: data.longitude,
+      scannedAtMs: scannedAt.getTime(),
+    });
 
     const insertSql = data.id
       ? `
         INSERT INTO patrol_logs (
-          id, site_id, checkpoint_id, user_id, coordinates, status_result, notes, photo_key, scanned_at
+          id, site_id, checkpoint_id, user_id, coordinates, status_result, notes, photo_key, scanned_at,
+          context_photo_key, challenge_type, travel_velocity_mps, fraud_flags, idempotency_key
         )
         VALUES (
           $1, $2, $3, $4,
           ST_SetSRID(ST_MakePoint($6, $5), 4326),
-          $7, $8, $9, $10
+          $7, $8, $9, $10,
+          $11, $12, $13, $14::jsonb, $15
         )
         RETURNING 
           id, site_id AS "siteId", checkpoint_id AS "checkpointId", user_id AS "userId",
@@ -205,12 +294,14 @@ export class PatrolService {
       `
       : `
         INSERT INTO patrol_logs (
-          site_id, checkpoint_id, user_id, coordinates, status_result, notes, photo_key, scanned_at
+          site_id, checkpoint_id, user_id, coordinates, status_result, notes, photo_key, scanned_at,
+          context_photo_key, challenge_type, travel_velocity_mps, fraud_flags, idempotency_key
         )
         VALUES (
           $1, $2, $3,
           ST_SetSRID(ST_MakePoint($5, $4), 4326),
-          $6, $7, $8, $9
+          $6, $7, $8, $9,
+          $10, $11, $12, $13::jsonb, $14
         )
         RETURNING 
           id, site_id AS "siteId", checkpoint_id AS "checkpointId", user_id AS "userId",
@@ -220,6 +311,7 @@ export class PatrolService {
           status_result AS "statusResult", notes, photo_key AS "photoKey"
       `;
 
+    const fraudFlagsJson = JSON.stringify(fraudFlags);
     const insertParams = data.id
       ? [
         data.id,
@@ -232,6 +324,11 @@ export class PatrolService {
         data.notes || null,
         savedPhotoKey,
         scannedAt,
+        savedContextKey,
+        data.challengeType || null,
+        travelVelocityMps,
+        fraudFlagsJson,
+        data.idempotencyKey || null,
       ]
       : [
         cp.site_id,
@@ -243,6 +340,11 @@ export class PatrolService {
         data.notes || null,
         savedPhotoKey,
         scannedAt,
+        savedContextKey,
+        data.challengeType || null,
+        travelVelocityMps,
+        fraudFlagsJson,
+        data.idempotencyKey || null,
       ];
 
     const row = await this.db.queryOne<any>(insertSql, insertParams);

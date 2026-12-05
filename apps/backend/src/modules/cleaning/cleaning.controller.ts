@@ -1,11 +1,13 @@
 import { Controller, Get, Post, Body, Query, Param, UseGuards } from '@nestjs/common';
 import { CleaningService, SubmitCleaningChecklistDto } from './cleaning.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { User } from '@patrol/types';
+import { User, UserRole } from '@patrol/types';
 
 @Controller('cleaning')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class CleaningController {
   constructor(private cleaningService: CleaningService) {}
 
@@ -41,6 +43,7 @@ export class CleaningController {
   }
 
   @Post(':id/tl')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA)
   async updateTindakLanjut(
     @Param('id') id: string,
     @Body() body: { notes?: string },

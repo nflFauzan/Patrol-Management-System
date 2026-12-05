@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseService } from '../../database/database.service';
 import { EventsGateway } from '../gateway/events.gateway';
@@ -15,6 +15,7 @@ export interface TriggerSosDto {
 export class SosService {
   private readonly logger = new Logger(SosService.name);
   private pushTableEnsured = false;
+  private readonly lastSosByUser = new Map<string, number>();
 
   constructor(
     private db: DatabaseService,
@@ -146,15 +147,30 @@ export class SosService {
    * FR-04.1 & FR-04.3: Trigger Panic Button SOS & Dispatch WhatsApp Gateway
    */
   async triggerSos(userId: string, data: TriggerSosDto) {
+    const nowMs = Date.now();
+    const lastMs = this.lastSosByUser.get(userId);
+    if (lastMs && nowMs - lastMs < 10_000) {
+      throw new BadRequestException('Sinyal SOS sudah dikirim, mohon tunggu 10 detik sebelum mengirim ulang.');
+    }
+    this.lastSosByUser.set(userId, nowMs);
+
     // 1. Fetch site and user details
     const user = await this.db.queryOne<any>(
       `SELECT full_name, phone_number, division FROM users WHERE id = $1`,
       [userId],
     );
     const site = await this.db.queryOne<any>(
-      `SELECT name, address FROM sites WHERE id = $1`,
+      `SELECT name, address, ST_Y(coordinates::geometry) AS lat, ST_X(coordinates::geometry) AS lng FROM sites WHERE id = $1`,
       [data.siteId],
     );
+
+    const hasValidCoords =
+      Number.isFinite(data.latitude) &&
+      Number.isFinite(data.longitude) &&
+      !(data.latitude === 0 && data.longitude === 0);
+
+    const safeLat = hasValidCoords ? data.latitude : Number(site?.lat || -6.562713);
+    const safeLng = hasValidCoords ? data.longitude : Number(site?.lng || 106.856165);
 
     // 2. Insert alert into PostGIS database
     const alert = await this.db.queryOne<any>(
@@ -174,10 +190,10 @@ export class SosService {
         triggered_at AS "triggeredAt", alert_status AS "alertStatus",
         is_whatsapp_dispatched AS "isWhatsappDispatched"
     `,
-      [data.siteId, userId, data.latitude, data.longitude],
+      [data.siteId, userId, safeLat, safeLng],
     );
 
-    const mapsUrl = `https://www.google.com/maps?q=${data.latitude},${data.longitude}`;
+    const mapsUrl = `https://www.google.com/maps?q=${safeLat},${safeLng}`;
     const timeStr = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
 
     // 3. Automated WhatsApp Gateway Dispatch (Fonnte / Wablas)

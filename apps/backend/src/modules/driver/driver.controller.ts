@@ -36,6 +36,7 @@ export class DriverController {
   }
 
   @Get('trips')
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, UserRole.ADMIN_AREA, UserRole.DRIVER)
   async getTrips(
     @Query('siteId') siteId?: string,
     @Query('limit') limit?: number,

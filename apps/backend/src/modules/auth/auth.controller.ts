@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Patch, Param, Query, UseGuards, HttpCode, HttpStatus, Res } from '@nestjs/common';
+import { Controller, Post, Body, Get, Patch, Param, Query, UseGuards, HttpCode, HttpStatus, Res, ForbiddenException } from '@nestjs/common';
 import { FastifyReply } from 'fastify';
 import { AuthService } from './auth.service';
 import { LoginRequestDto, LoginResponseDto, RegisterRequestDto, User, UserRole } from '@patrol/types';
@@ -72,7 +72,11 @@ export class AuthController {
   async updatePassword(
     @Param('id') userId: string,
     @Body('password') password: string,
+    @CurrentUser() currentUser: User,
   ) {
+    if (currentUser.id !== userId && currentUser.role !== UserRole.ADMIN_SUPER) {
+      throw new ForbiddenException('Anda tidak berhak mengubah kata sandi akun lain.');
+    }
     const success = await this.authService.updatePassword(userId, password);
     return { success };
   }
@@ -82,7 +86,11 @@ export class AuthController {
   async updatePhoto(
     @Param('id') userId: string,
     @Body('photoKey') photoKey: string,
+    @CurrentUser() currentUser: User,
   ) {
+    if (currentUser.id !== userId && currentUser.role !== UserRole.ADMIN_SUPER) {
+      throw new ForbiddenException('Anda tidak berhak mengubah foto profil akun lain.');
+    }
     const success = await this.authService.updatePhoto(userId, photoKey);
     return { success };
   }

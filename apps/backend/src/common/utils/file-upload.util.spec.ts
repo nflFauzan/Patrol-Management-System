@@ -18,15 +18,15 @@ describe('file-upload.util', () => {
     expect(saveBase64Image('foto-patroli/legacy.jpg')).toBe('foto-patroli/legacy.jpg');
   });
 
-  it('TC-FILE-03: should decode valid base64 and save to uploads directory', () => {
+  it('TC-FILE-03: should decode valid base64 and save to private uploads directory', () => {
     // 1x1 transparent PNG in base64
     const sampleBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    const resultUrl = saveBase64Image(sampleBase64, 'test_selfie', 'usr-test-123');
+    const resultKey = saveBase64Image(sampleBase64, 'test_selfie', 'usr-test-123');
 
-    expect(resultUrl).toBeDefined();
-    expect(resultUrl).toMatch(/^\/uploads\/test_selfie_usr-test-123_\d+_\d+\.png$/);
+    expect(resultKey).toBeDefined();
+    expect(resultKey).toMatch(/^test_selfie_usr-test-123_\d+_\d+\.png$/);
 
-    const savedFilePath = path.join(process.cwd(), resultUrl!);
+    const savedFilePath = path.join(process.cwd(), 'uploads_private', resultKey!);
     expect(fs.existsSync(savedFilePath)).toBe(true);
 
     // Clean up test file

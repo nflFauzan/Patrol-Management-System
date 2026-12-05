@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { apiClient } from '../services/api';
 import { 
   ArrowLeft, 
   Award, 
@@ -37,16 +37,15 @@ export const ChiefReportPage: React.FC = () => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await axios.post('/insert_chief.php', {
-        kode_anggota: selectedDanru,
-        disiplin,
-        koordinasi,
-        kehadiran_regu: kehadiranRegu,
-        regu_hadir: reguHadir,
-        regu_izin: reguIzin,
-        insiden,
-        detail_insiden: detailInsiden,
-        catatan,
+      await apiClient.post('/reports/chief-evaluations', {
+        komandanId: selectedDanru,
+        disciplineScore: disiplin === 'Baik' ? 3 : disiplin === 'Cukup' ? 2 : 1,
+        coordinationScore: koordinasi === 'Baik' ? 3 : koordinasi === 'Cukup' ? 2 : 1,
+        attendanceScore: kehadiranRegu === 'Lengkap' ? 3 : 1,
+        incidentNotes:
+          insiden === 'Ada'
+            ? `[INSIDEN]: ${detailInsiden || '-'} | Catatan: ${catatan || '-'}`
+            : `[AMAN]: ${catatan || '-'}`,
       });
       setShowSuccessModal(true);
     } catch (err: any) {

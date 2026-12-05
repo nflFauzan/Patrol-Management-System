@@ -1,34 +1,28 @@
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe, Logger } from '@nestjs/common';
-import fastifyStatic from '@fastify/static';
-import * as path from 'path';
-import * as fs from 'fs';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  if (isProduction) {
+    if (!process.env.JWT_ACCESS_SECRET && !process.env.JWT_SECRET) {
+      throw new Error('FATAL: JWT_ACCESS_SECRET or JWT_SECRET must be set in production');
+    }
+    if (!process.env.DATABASE_URL) {
+      throw new Error('FATAL: DATABASE_URL must be set in production');
+    }
+  }
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
-      logger: process.env.NODE_ENV !== 'production',
+      logger: !isProduction,
       bodyLimit: 10485760, // 10MB limit for image base64 uploads
     }),
   );
-
-  // Ensure uploads directory exists
-  const uploadsDir = path.join(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-
-  // Serve static files in /uploads/
-  await app.register(fastifyStatic, {
-    root: uploadsDir,
-    prefix: '/uploads/',
-    decorateReply: false,
-  });
 
   // Global validation pipe
   app.useGlobalPipes(
@@ -40,43 +34,33 @@ async function bootstrap() {
     }),
   );
 
-  // CORS configuration (secure origin reflection for credentials)
+  // Strict CORS configuration (no blind origin reflection in production)
   const allowedOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
     : [];
 
   app.enableCors({
     origin: (origin, cb) => {
-      // allow localhost, 127.0.0.1, or direct API callers
       if (!origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
         cb(null, true);
         return;
       }
-      if (allowedOrigins.length === 0 || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
         cb(null, true);
         return;
       }
-      cb(null, true);
+      if (!isProduction && allowedOrigins.length === 0) {
+        cb(null, true);
+        return;
+      }
+      cb(new Error(`Origin ${origin} not allowed by CORS`), false);
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     credentials: true,
   });
 
-  // Global API Prefix with Legacy PHP Compatibility Exclusions
-  app.setGlobalPrefix('api/v1', {
-    exclude: [
-      'insert-presensi.php',
-      'update-presensi.php',
-      'insert_chief.php',
-      'insert_komandan.php',
-      'insert_driver.php',
-      'insert_staf.php',
-      'insert-panic.php',
-      'cek.php',
-      'serverside-presensi.php',
-      'serverside-chief.php',
-    ],
-  });
+  // Clean semantic API prefix (all .php legacy routes removed)
+  app.setGlobalPrefix('api/v1');
 
   const port = process.env.PORT
     ? parseInt(process.env.PORT, 10)
@@ -86,8 +70,8 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
 
   logger.log(`=======================================================`);
-  logger.log(`🚀 Patrol Backend API running on: http://localhost:${port}/api/v1`);
-  logger.log(`📡 WebSocket Gateway initialized for real-time SOS & GPS`);
+  logger.log(`Patrol Backend API running on: http://localhost:${port}/api/v1`);
+  logger.log(`WebSocket Gateway initialized (JWT-authenticated)`);
   logger.log(`=======================================================`);
 }
 

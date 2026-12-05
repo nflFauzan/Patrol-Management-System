@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { apiClient } from '../services/api';
 import { 
   ArrowLeft, 
   Users, 
@@ -25,13 +25,11 @@ export const CommanderReportPage: React.FC = () => {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await axios.post('/insert_komandan.php', {
-        shift,
-        kehadiran,
-        jumlah_hadir: jumlahHadir,
-        jumlah_izin: jumlahIzin,
-        kesimpulan,
-        catatan,
+      await apiClient.post('/reports/chief-evaluations', {
+        disciplineScore: kesimpulan === 'A' ? 3 : 2,
+        coordinationScore: kesimpulan === 'A' ? 3 : 2,
+        attendanceScore: kehadiran === 'Lengkap' ? 3 : 1,
+        incidentNotes: `Shift ${shift} (${jumlahHadir} hadir, ${jumlahIzin} izin) | Kesimpulan: ${kesimpulan === 'A' ? 'Aman' : 'Ada Catatan'} | Catatan: ${catatan || '-'}`,
       });
       setShowSuccessModal(true);
     } catch (err: any) {

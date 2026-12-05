@@ -14,11 +14,14 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     const useSsl = isProduction || dbSsl === 'true' || (databaseUrl && databaseUrl.includes('sslmode=require'));
     const maxPool = this.configService.get<number>('DB_POOL_MAX', 10);
 
+    const rejectUnauthorized = this.configService.get<string>('DB_SSL_REJECT_UNAUTHORIZED') !== 'false';
+    const sslConfig = useSsl ? { rejectUnauthorized } : false;
+
     if (databaseUrl) {
       const cleanUrl = databaseUrl.replace(/([?&])sslmode=[^&]+(&|$)/, '$1').replace(/[?&]$/, '');
       this.pool = new Pool({
         connectionString: cleanUrl,
-        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        ssl: sslConfig,
         max: maxPool,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
@@ -30,7 +33,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         user: this.configService.get<string>('DB_USER', 'patrol_admin'),
         password: this.configService.get<string>('DB_PASSWORD', 'patrol_secret_2026'),
         database: this.configService.get<string>('DB_NAME', 'patrol_management'),
-        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        ssl: sslConfig,
         max: maxPool,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,

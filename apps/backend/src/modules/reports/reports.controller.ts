@@ -13,7 +13,7 @@ export class ReportsController {
   constructor(private reportsService: ReportsService) {}
 
   @Get('hris-attendance')
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async getHrisRecap(
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -24,7 +24,7 @@ export class ReportsController {
   }
 
   @Get('export-hris-csv')
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async exportCsv(
     @Res() reply: FastifyReply,
     @Query('startDate') startDate?: string,
@@ -40,7 +40,7 @@ export class ReportsController {
   }
 
   @Get('payroll')
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async getPayroll(
     @Query('month') month?: string,
     @Query('year') year?: string,
@@ -75,7 +75,7 @@ export class ReportsController {
   @Get('fetch_absensi.php')
   @Post('fetch-absensi')
   @Get('fetch-absensi')
-  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR)
+  @Roles(UserRole.ADMIN_SUPER, UserRole.OPS_MANAGER, UserRole.SITE_SUPERVISOR, 'HRD_PAYROLL' as any)
   async fetchAbsensiParity(@Body() body: any = {}, @Query() query: any = {}) {
     const p = { ...query, ...body };
     const month = p.bulan || p.month;

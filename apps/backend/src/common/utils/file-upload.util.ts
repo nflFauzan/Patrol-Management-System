@@ -59,7 +59,7 @@ export function saveBase64Image(
       return `data:${mimeType};base64,${cleanBase64}`;
     }
 
-    const uploadsDir = path.join(process.cwd(), 'uploads');
+    const uploadsDir = path.join(process.cwd(), 'uploads_private');
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
@@ -70,7 +70,7 @@ export function saveBase64Image(
     const filePath = path.join(uploadsDir, filename);
 
     fs.writeFileSync(filePath, buffer);
-    return `/uploads/${filename}`;
+    return filename;
   } catch (err: any) {
     console.error('Failed to save base64 image to disk:', err.message);
     return null;
