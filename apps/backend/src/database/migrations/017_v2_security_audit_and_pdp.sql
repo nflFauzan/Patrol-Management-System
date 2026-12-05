@@ -40,7 +40,7 @@ CREATE TRIGGER trg_audit_logs_immutable
   EXECUTE FUNCTION prevent_audit_log_mutation();
 
 -- 3. RBAC Hardening: Seed AUDIT:VIEW & revoke SOS:RESOLVE from field roles
-INSERT INTO permissions (code, name, module, description)
+INSERT INTO permissions (code, name, category, description)
 VALUES ('AUDIT:VIEW', 'Lihat Audit Log', 'SISTEM', 'Melihat riwayat perubahan sensitif sistem (append-only)')
 ON CONFLICT (code) DO NOTHING;
 
