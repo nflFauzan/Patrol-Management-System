@@ -36,6 +36,8 @@ role-audit-report.json
 # Runtime uploads & dev dist
 uploads/
 **/uploads/
+uploads_private/
+**/uploads_private/
 dev-dist/
 **/dev-dist/
 
