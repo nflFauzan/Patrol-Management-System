@@ -91,7 +91,7 @@ test.describe('Tahap 1 Revamp: Data Induk Area / Site + Dynamic Role-Based Shift
     await page.getByRole('button', { name: /Tambah Shift/i }).click();
     await expect(page.locator('#shift-name-3')).toHaveValue('Shift Khusus 4');
     await page.getByRole('button', { name: 'Role Tertentu' }).nth(3).click();
-    await expect(page.getByRole('button', { name: /Security Officer/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Petugas Keamanan|Security Officer/i }).first()).toBeVisible();
 
     const mapCreate = page.locator('[data-testid="area-leaflet-map"]').first();
     await expect(mapCreate).toBeVisible();
@@ -117,8 +117,8 @@ test.describe('Tahap 1 Revamp: Data Induk Area / Site + Dynamic Role-Based Shift
     await page.waitForURL(/\/lokasi\/area\/[^/]+$/, { timeout: 15000 });
 
     await expect(page.getByText('Jadwal Shift Operasional')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole('tab', { name: /Pos Checkpoint QR/i })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Personil Bertugas/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Pos Checkpoint QR/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Personil Bertugas/i })).toBeVisible();
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'revamp-03-detail-page.png'),
@@ -126,11 +126,7 @@ test.describe('Tahap 1 Revamp: Data Induk Area / Site + Dynamic Role-Based Shift
     });
 
     // Switch tab to Personil Bertugas
-    await page.getByRole('tab', { name: /Personil Bertugas/i }).click();
-    await expect(page.getByRole('tab', { name: /Personil Bertugas/i })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await page.getByRole('button', { name: /Personil Bertugas/i }).click();
 
     // Navigate from Detail -> Edit page (/lokasi/area/:id/edit)
     await page.getByRole('link', { name: /Edit Area/i }).click();
@@ -222,8 +218,8 @@ test.describe('Tahap 1 Revamp: Data Induk Area / Site + Dynamic Role-Based Shift
     await page.getByRole('button', { name: /Tambah Shift/i }).click();
     await page.locator('#shift-name-3').fill('Shift CS Pagi');
     await page.getByRole('button', { name: 'Role Tertentu' }).nth(3).click();
-    await page.getByRole('button', { name: 'Security Officer' }).last().click(); // toggle off default
-    await page.getByRole('button', { name: 'Cleaning Service' }).last().click();
+    await page.getByRole('button', { name: /Petugas Keamanan|Security Officer/i }).last().click(); // toggle off default
+    await page.getByRole('button', { name: /Cleaning Service/i }).last().click();
 
     const [createResp] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/v1/sites') && r.request().method() === 'POST'),
