@@ -22,6 +22,7 @@ async function run() {
     '017_v2_security_audit_and_pdp.sql',
     '018_v2_work_rules_payroll_loans.sql',
     '019_v2_handover_and_antifraud.sql',
+    '020_site_shifts.sql',
   ];
 
   const client = await pool.connect();

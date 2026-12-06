@@ -622,5 +622,34 @@ describe('AttendanceService (HRIS Attendance & Shift Engine)', () => {
         ['usr-akmal', '2026-11-01', '2026-11-30', 30],
       );
     });
+
+    it('TC-SHIFT-DYN-01: resolveShiftPolicy prioritizes role-specific site_shifts over general shifts', () => {
+      const clockIn0610Wib = new Date('2026-11-29T23:10:00.000Z'); // 06:10 WIB next day
+      const siteWithDynamicShifts = {
+        shift_pagi_in: '07:00:00',
+        shift_pagi_out: '15:00:00',
+        shifts: [
+          { name: 'Shift CS Pagi', startTime: '06:00:00', endTime: '14:00:00', targetRoles: ['CLEANER'] },
+          { name: 'Shift Pagi', startTime: '07:00:00', endTime: '15:00:00', targetRoles: [] },
+        ],
+      };
+
+      const cleanerPolicy = service.resolveShiftPolicy(
+        { role: 'CLEANER', division: 'CLEANING', default_shift: 'AUTO' },
+        siteWithDynamicShifts,
+        clockIn0610Wib,
+      );
+      expect(cleanerPolicy.shiftName).toBe('Shift CS Pagi');
+      expect(cleanerPolicy.shiftStartTime).toBe('06:00:00');
+      expect(service.calculateLateMinutes(clockIn0610Wib, cleanerPolicy.shiftStartTime, 15, cleanerPolicy.shiftName)).toBe(0);
+
+      const securityPolicy = service.resolveShiftPolicy(
+        { role: 'SECURITY_OFFICER', division: 'SECURITY', default_shift: 'AUTO' },
+        siteWithDynamicShifts,
+        clockIn0610Wib,
+      );
+      expect(securityPolicy.shiftName).toBe('Shift Pagi');
+      expect(securityPolicy.shiftStartTime).toBe('07:00:00');
+    });
   });
 });

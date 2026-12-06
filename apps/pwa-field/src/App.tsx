@@ -35,6 +35,15 @@ const AdminLeavePage = lazy(() =>
 const AdminLocationsPage = lazy(() =>
   import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminLocationsPage })),
 );
+const AdminAreaCreatePage = lazy(() =>
+  import('./pages/admin/AdminAreaPages').then((m) => ({ default: m.AdminAreaCreatePage })),
+);
+const AdminAreaDetailPage = lazy(() =>
+  import('./pages/admin/AdminAreaPages').then((m) => ({ default: m.AdminAreaDetailPage })),
+);
+const AdminAreaEditPage = lazy(() =>
+  import('./pages/admin/AdminAreaPages').then((m) => ({ default: m.AdminAreaEditPage })),
+);
 const AdminEmployeesPage = lazy(() =>
   import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminEmployeesPage })),
 );
@@ -85,6 +94,7 @@ const RoleSosRouter: React.FC = () => {
 };
 
 const ADMIN_ROLE_LIST = Array.from(ADMIN_ROLES);
+const SITE_MANAGER_ROLES = ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SUPER_ADMIN'];
 
 export default function App() {
   return (
@@ -163,6 +173,30 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
                     <AdminLocationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi/area/tambah"
+                element={
+                  <ProtectedRoute allowedRoles={SITE_MANAGER_ROLES}>
+                    <AdminAreaCreatePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi/area/:id"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminAreaDetailPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi/area/:id/edit"
+                element={
+                  <ProtectedRoute allowedRoles={SITE_MANAGER_ROLES}>
+                    <AdminAreaEditPage />
                   </ProtectedRoute>
                 }
               />

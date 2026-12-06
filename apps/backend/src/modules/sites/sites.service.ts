@@ -1,6 +1,13 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
-import { Site } from '@patrol/types';
+import { Site, SiteDetailResponse, SiteRoleOption, SiteShift, UserRole } from '@patrol/types';
 
 const SITE_SELECT_COLUMNS = `
   id,
@@ -41,6 +48,12 @@ const SITE_SELECT_COLUMNS = `
   updated_at AS "updatedAt"
 `;
 
+const DEFAULT_SITE_SHIFTS: SiteShift[] = [
+  { name: 'Shift Pagi', startTime: '07:00:00', endTime: '15:00:00', targetRoles: [], sortOrder: 0 },
+  { name: 'Shift Siang', startTime: '15:00:00', endTime: '23:00:00', targetRoles: [], sortOrder: 1 },
+  { name: 'Shift Malam', startTime: '23:00:00', endTime: '07:00:00', targetRoles: [], sortOrder: 2 },
+];
+
 @Injectable()
 export class SitesService implements OnModuleInit {
   constructor(private db: DatabaseService) {}
@@ -59,13 +72,40 @@ export class SitesService implements OnModuleInit {
         UPDATE sites
         SET code = UPPER(SUBSTRING(REGEXP_REPLACE(name, '[^A-Za-z0-9]', '', 'g') FROM 1 FOR 7)) || '-' || SUBSTRING(id::text FROM 1 FOR 4)
         WHERE code IS NULL;
+
+        CREATE TABLE IF NOT EXISTS site_shifts (
+          id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+          site_id UUID NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+          name VARCHAR(80) NOT NULL,
+          start_time TIME NOT NULL,
+          end_time TIME NOT NULL,
+          target_roles JSONB NOT NULL DEFAULT '[]'::jsonb,
+          sort_order INT NOT NULL DEFAULT 0,
+          is_active BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_site_shifts_site_id ON site_shifts(site_id, sort_order);
+
+        INSERT INTO site_shifts (site_id, name, start_time, end_time, target_roles, sort_order)
+        SELECT s.id, v.name, v.start_time, v.end_time, '[]'::jsonb, v.sort_order
+        FROM sites s
+        CROSS JOIN LATERAL (
+          VALUES
+            ('Shift Pagi', COALESCE(s.shift_pagi_in, '07:00:00'::time), COALESCE(s.shift_pagi_out, '15:00:00'::time), 0),
+            ('Shift Siang', COALESCE(s.shift_siang_in, '15:00:00'::time), COALESCE(s.shift_siang_out, '23:00:00'::time), 1),
+            ('Shift Malam', COALESCE(s.shift_malam_in, '23:00:00'::time), COALESCE(s.shift_malam_out, '07:00:00'::time), 2)
+        ) AS v(name, start_time, end_time, sort_order)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM site_shifts ss WHERE ss.site_id = s.id
+        );
       `);
     } catch {
       // Ignore if DB lacks DDL permission or is offline during unit tests
     }
   }
 
-  private mapRow(row: any): Site {
+  private mapRow(row: any, shifts?: SiteShift[]): Site {
     return {
       ...row,
       code: row.code || String(row.id).substring(0, 8).toUpperCase(),
@@ -74,7 +114,62 @@ export class SitesService implements OnModuleInit {
       latitude: Number(row.latitude),
       longitude: Number(row.longitude),
       geofenceRadiusMeters: Number(row.geofenceRadiusMeters ?? 100),
+      shifts: shifts ?? row.shifts ?? [],
     };
+  }
+
+  private mapShiftRow(row: any): SiteShift {
+    let parsedRoles: string[] = [];
+    if (Array.isArray(row.targetRoles)) {
+      parsedRoles = row.targetRoles.map((r: any) => String(r));
+    } else if (typeof row.targetRoles === 'string') {
+      try {
+        const arr = JSON.parse(row.targetRoles);
+        if (Array.isArray(arr)) parsedRoles = arr.map((r) => String(r));
+      } catch {
+        parsedRoles = [];
+      }
+    }
+    return {
+      id: row.id,
+      siteId: row.siteId,
+      name: row.name,
+      startTime: String(row.startTime || '07:00:00'),
+      endTime: String(row.endTime || '15:00:00'),
+      targetRoles: parsedRoles,
+      sortOrder: Number(row.sortOrder ?? 0),
+      isActive: row.isActive !== false,
+    };
+  }
+
+  private async loadShiftsMap(siteIds: string[]): Promise<Map<string, SiteShift[]>> {
+    const map = new Map<string, SiteShift[]>();
+    if (!siteIds.length) return map;
+
+    const rows =
+      (await this.db.query<any>(
+        `SELECT
+          id,
+          site_id AS "siteId",
+          name,
+          start_time::text AS "startTime",
+          end_time::text AS "endTime",
+          target_roles AS "targetRoles",
+          sort_order AS "sortOrder",
+          is_active AS "isActive"
+        FROM site_shifts
+        WHERE site_id = ANY($1::uuid[]) AND is_active = true
+        ORDER BY sort_order ASC, created_at ASC`,
+        [siteIds],
+      )) || [];
+
+    for (const r of rows) {
+      const mapped = this.mapShiftRow(r);
+      const list = map.get(mapped.siteId!) || [];
+      list.push(mapped);
+      map.set(mapped.siteId!, list);
+    }
+    return map;
   }
 
   private validateCoordinates(lat: unknown, lon: unknown): { lat: number; lon: number } {
@@ -102,6 +197,72 @@ export class SitesService implements OnModuleInit {
     return fallback;
   }
 
+  private normalizeShiftsInput(shiftsInput?: SiteShift[]): SiteShift[] {
+    if (shiftsInput === undefined) {
+      return DEFAULT_SITE_SHIFTS.map((s) => ({ ...s, targetRoles: [] }));
+    }
+    if (!Array.isArray(shiftsInput) || shiftsInput.length === 0) {
+      throw new BadRequestException('Minimal 1 shift kerja wajib dikonfigurasi.');
+    }
+
+    return shiftsInput.map((item, idx) => {
+      const name = String(item?.name || '').trim();
+      if (!name) {
+        throw new BadRequestException(`Nama shift pada baris ke-${idx + 1} wajib diisi.`);
+      }
+      const targetRoles = Array.isArray(item.targetRoles)
+        ? Array.from(new Set(item.targetRoles.map((r) => String(r).trim()).filter(Boolean)))
+        : [];
+      return {
+        name: name.slice(0, 80),
+        startTime: this.sanitizeTime(item.startTime, '07:00:00'),
+        endTime: this.sanitizeTime(item.endTime, '15:00:00'),
+        targetRoles,
+        sortOrder: idx,
+        isActive: item.isActive ?? true,
+      };
+    });
+  }
+
+  private async saveSiteShifts(siteId: string, shifts: SiteShift[]): Promise<SiteShift[]> {
+    await this.db.query(`DELETE FROM site_shifts WHERE site_id = $1`, [siteId]);
+    const saved: SiteShift[] = [];
+    for (let i = 0; i < shifts.length; i++) {
+      const s = shifts[i];
+      await this.db.query(
+        `INSERT INTO site_shifts (site_id, name, start_time, end_time, target_roles, sort_order, is_active)
+         VALUES ($1, $2, $3::time, $4::time, $5::jsonb, $6, $7)`,
+        [siteId, s.name, s.startTime, s.endTime, JSON.stringify(s.targetRoles || []), i, s.isActive ?? true],
+      );
+      saved.push({ ...s, siteId, sortOrder: i, isActive: s.isActive ?? true });
+    }
+    return saved;
+  }
+
+  private pickLegacyShiftTimes(shifts: SiteShift[], data: Partial<Site>, existing?: Site) {
+    const findByKeyword = (kw: string) =>
+      shifts.find((s) => s.name.toLowerCase().includes(kw));
+
+    const pagi = findByKeyword('pagi') || shifts[0];
+    const siang = findByKeyword('siang') || shifts[1] || pagi;
+    const malam = findByKeyword('malam') || shifts[2] || siang;
+    const staff = findByKeyword('staff') || findByKeyword('staf');
+    const chief = findByKeyword('chief') || findByKeyword('danru');
+
+    return {
+      pagiIn: this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk || pagi?.startTime, existing?.shiftPagiIn || '07:00:00'),
+      pagiOut: this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang || pagi?.endTime, existing?.shiftPagiOut || '15:00:00'),
+      siangIn: this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk || siang?.startTime, existing?.shiftSiangIn || '15:00:00'),
+      siangOut: this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang || siang?.endTime, existing?.shiftSiangOut || '23:00:00'),
+      malamIn: this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk || malam?.startTime, existing?.shiftMalamIn || '23:00:00'),
+      malamOut: this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang || malam?.endTime, existing?.shiftMalamOut || '07:00:00'),
+      staffIn: this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk || staff?.startTime, existing?.shiftStaffIn || '08:00:00'),
+      staffOut: this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang || staff?.endTime, existing?.shiftStaffOut || '17:00:00'),
+      chiefIn: this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk || chief?.startTime, existing?.shiftChiefIn || '08:00:00'),
+      chiefOut: this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang || chief?.endTime, existing?.shiftChiefOut || '17:00:00'),
+    };
+  }
+
   private generateSiteCode(name: string, provided?: string | null): string {
     if (provided && provided.trim()) {
       return provided.trim().toUpperCase().slice(0, 20);
@@ -111,16 +272,54 @@ export class SitesService implements OnModuleInit {
     return `${prefix}-${suffix}`.slice(0, 20);
   }
 
+  async assertUserCanManageSite(
+    siteId: string,
+    user?: { id?: string; role?: string },
+  ): Promise<void> {
+    if (!user || !user.role) {
+      throw new ForbiddenException('Akses tidak diizinkan.');
+    }
+    const role = String(user.role).toUpperCase();
+    if (
+      role === UserRole.ADMIN_SUPER ||
+      role === 'SUPER_ADMIN' ||
+      role === UserRole.OPS_MANAGER
+    ) {
+      return;
+    }
+    if (role === UserRole.ADMIN_AREA && user.id) {
+      const assigned = await this.db.queryOne(
+        `SELECT 1 FROM user_site_assignments WHERE user_id = $1 AND site_id = $2 LIMIT 1`,
+        [user.id, siteId],
+      );
+      if (assigned) return;
+      throw new ForbiddenException(
+        'Anda hanya dapat mengelola area/site yang berada dalam penugasan Anda.',
+      );
+    }
+    throw new ForbiddenException('Peran Anda tidak memiliki izin untuk mengubah data area/site.');
+  }
+
+  async getShiftRoleOptions(): Promise<SiteRoleOption[]> {
+    const rows =
+      (await this.db.query<any>(
+        `SELECT code, name FROM roles WHERE is_active = true ORDER BY is_system DESC, name ASC`,
+      )) || [];
+    return rows.map((r) => ({ code: String(r.code), name: String(r.name) }));
+  }
+
   async findAll(includeInactive = false): Promise<Site[]> {
     const whereClause = includeInactive ? '' : 'WHERE is_active = true';
-    const rows = await this.db.query<any>(`
-      SELECT ${SITE_SELECT_COLUMNS}
-      FROM sites
-      ${whereClause}
-      ORDER BY name ASC
-    `);
+    const rows =
+      (await this.db.query<any>(`
+        SELECT ${SITE_SELECT_COLUMNS}
+        FROM sites
+        ${whereClause}
+        ORDER BY name ASC
+      `)) || [];
 
-    return rows.map((r) => this.mapRow(r));
+    const shiftsMap = await this.loadShiftsMap(rows.map((r) => r.id));
+    return rows.map((r) => this.mapRow(r, shiftsMap.get(r.id) || []));
   }
 
   async findById(id: string): Promise<Site> {
@@ -137,7 +336,48 @@ export class SitesService implements OnModuleInit {
       throw new NotFoundException(`Site with ID ${id} not found`);
     }
 
-    return this.mapRow(row);
+    const shiftsMap = await this.loadShiftsMap([row.id]);
+    return this.mapRow(row, shiftsMap.get(row.id) || []);
+  }
+
+  async getDetail(id: string): Promise<SiteDetailResponse> {
+    const site = await this.findById(id);
+    const [checkpoints, personnel] = await Promise.all([
+      this.db
+        .query<any>(
+          `SELECT
+            id,
+            name,
+            category,
+            location_detail AS "locationDetail",
+            qr_code_token AS "qrCodeToken",
+            is_active AS "isActive"
+          FROM checkpoints
+          WHERE site_id = $1
+          ORDER BY name ASC`,
+          [id],
+        )
+        .then((r) => r || []),
+      this.db
+        .query<any>(
+          `SELECT
+            u.id,
+            u.full_name AS "fullName",
+            u.username,
+            u.role,
+            u.division,
+            u.security_rank AS "securityRank",
+            u.is_active AS "isActive"
+          FROM users u
+          JOIN user_site_assignments usa ON usa.user_id = u.id
+          WHERE usa.site_id = $1
+          ORDER BY u.full_name ASC`,
+          [id],
+        )
+        .then((r) => r || []),
+    ]);
+
+    return { site, checkpoints, personnel };
   }
 
   async create(data: Partial<Site>): Promise<Site> {
@@ -148,6 +388,8 @@ export class SitesService implements OnModuleInit {
     const { lat, lon } = this.validateCoordinates(data.latitude ?? -6.2088, data.longitude ?? 106.8456);
     const radius = Math.min(5000, Math.max(20, Number(data.geofenceRadiusMeters) || 100));
     const code = this.generateSiteCode(name, data.code);
+    const normalizedShifts = this.normalizeShiftsInput(data.shifts);
+    const legacy = this.pickLegacyShiftTimes(normalizedShifts, data);
 
     try {
       const row = await this.db.queryOne<any>(
@@ -189,20 +431,21 @@ export class SitesService implements OnModuleInit {
           lon,
           radius,
           data.isActive ?? true,
-          this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, '07:00:00'),
-          this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, '15:00:00'),
-          this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, '15:00:00'),
-          this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, '23:00:00'),
-          this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, '23:00:00'),
-          this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, '07:00:00'),
-          this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, '08:00:00'),
-          this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, '17:00:00'),
-          this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, '08:00:00'),
-          this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, '17:00:00'),
+          legacy.pagiIn,
+          legacy.pagiOut,
+          legacy.siangIn,
+          legacy.siangOut,
+          legacy.malamIn,
+          legacy.malamOut,
+          legacy.staffIn,
+          legacy.staffOut,
+          legacy.chiefIn,
+          legacy.chiefOut,
         ],
       );
 
-      return this.mapRow(row);
+      const savedShifts = await this.saveSiteShifts(row.id, normalizedShifts);
+      return this.mapRow(row, savedShifts);
     } catch (err: any) {
       if (err?.code === '23505') {
         throw new ConflictException('Kode Area sudah digunakan oleh site lain.');
@@ -223,6 +466,12 @@ export class SitesService implements OnModuleInit {
       Math.max(20, Number(data.geofenceRadiusMeters ?? existing.geofenceRadiusMeters) || 100),
     );
     const code = data.code?.trim() ? data.code.trim().toUpperCase().slice(0, 20) : existing.code;
+
+    const hasShiftUpdate = data.shifts !== undefined;
+    const normalizedShifts = hasShiftUpdate
+      ? this.normalizeShiftsInput(data.shifts)
+      : existing.shifts || [];
+    const legacy = this.pickLegacyShiftTimes(normalizedShifts, data, existing);
 
     try {
       const row = await this.db.queryOne<any>(
@@ -272,20 +521,23 @@ export class SitesService implements OnModuleInit {
           lon,
           radius,
           data.isActive ?? existing.isActive,
-          this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, existing.shiftPagiIn || '07:00:00'),
-          this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, existing.shiftPagiOut || '15:00:00'),
-          this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, existing.shiftSiangIn || '15:00:00'),
-          this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, existing.shiftSiangOut || '23:00:00'),
-          this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, existing.shiftMalamIn || '23:00:00'),
-          this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, existing.shiftMalamOut || '07:00:00'),
-          this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, existing.shiftStaffIn || '08:00:00'),
-          this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, existing.shiftStaffOut || '17:00:00'),
-          this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, existing.shiftChiefIn || '08:00:00'),
-          this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, existing.shiftChiefOut || '17:00:00'),
+          legacy.pagiIn,
+          legacy.pagiOut,
+          legacy.siangIn,
+          legacy.siangOut,
+          legacy.malamIn,
+          legacy.malamOut,
+          legacy.staffIn,
+          legacy.staffOut,
+          legacy.chiefIn,
+          legacy.chiefOut,
         ],
       );
 
-      return this.mapRow(row);
+      const finalShifts = hasShiftUpdate
+        ? await this.saveSiteShifts(row.id, normalizedShifts)
+        : existing.shifts || [];
+      return this.mapRow(row, finalShifts);
     } catch (err: any) {
       if (err?.code === '23505') {
         throw new ConflictException('Kode Area sudah digunakan oleh site lain.');

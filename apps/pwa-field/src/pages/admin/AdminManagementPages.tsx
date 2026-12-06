@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { Site } from '@patrol/types';
 import { UnifiedShell } from '../../components/layout/UnifiedShell';
 import { AreaManagementPanel } from '../../components/admin/AreaManagementPanel';
@@ -206,7 +206,6 @@ export const AdminLocationsPage: React.FC = () => {
   const { user } = useAuth();
   const [sites, setSites] = useState<Site[]>([]);
   const [checkpoints, setCheckpoints] = useState<any[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'sites' | 'checkpoints'>('sites');
@@ -217,14 +216,12 @@ export const AdminLocationsPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [sitesRes, checkpointsRes, usersRes] = await Promise.all([
+      const [sitesRes, checkpointsRes] = await Promise.all([
         sitesApi.getAll(true),
         apiClient.get('/checkpoints').then((r) => r.data || []).catch(() => []),
-        apiClient.get('/users').then((r) => r.data || []).catch(() => []),
       ]);
       setSites(Array.isArray(sitesRes) ? sitesRes : []);
       setCheckpoints(Array.isArray(checkpointsRes) ? checkpointsRes : []);
-      setUsers(Array.isArray(usersRes) ? usersRes : []);
     } catch (err: any) {
       setLoadError(
         err?.response?.data?.message || err?.message || 'Gagal memuat data Area & Site dari server.',
@@ -238,43 +235,6 @@ export const AdminLocationsPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const checkpointsCount = useMemo(() => {
-    const map: Record<string, number> = {};
-    checkpoints.forEach((c) => {
-      if (c.siteId) {
-        map[c.siteId] = (map[c.siteId] || 0) + 1;
-      }
-    });
-    return map;
-  }, [checkpoints]);
-
-  const personnelCount = useMemo(() => {
-    const map: Record<string, number> = {};
-    users.forEach((u) => {
-      if (u.siteId) {
-        map[u.siteId] = (map[u.siteId] || 0) + 1;
-      }
-    });
-    return map;
-  }, [users]);
-
-  const handleCreateSite = async (payload: Partial<Site>): Promise<Site> => {
-    const created = await sitesApi.create(payload);
-    await loadData();
-    return created;
-  };
-
-  const handleUpdateSite = async (id: string, payload: Partial<Site>): Promise<Site> => {
-    const updated = await sitesApi.update(id, payload);
-    await loadData();
-    return updated;
-  };
-
-  const handleDeleteSite = async (id: string): Promise<void> => {
-    await sitesApi.remove(id);
-    await loadData();
-  };
-
   return (
     <UnifiedShell title="Lokasi & Pos QR">
       <div className="space-y-4">
@@ -283,7 +243,7 @@ export const AdminLocationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTab('sites')}
-              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition ${
+              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition-colors ${
                 tab === 'sites'
                   ? 'bg-[#D4A84B] text-[#0B0B0D]'
                   : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
@@ -294,7 +254,7 @@ export const AdminLocationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTab('checkpoints')}
-              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition ${
+              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition-colors ${
                 tab === 'checkpoints'
                   ? 'bg-[#D4A84B] text-[#0B0B0D]'
                   : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
@@ -320,12 +280,7 @@ export const AdminLocationsPage: React.FC = () => {
             loading={loading}
             loadError={loadError}
             canManage={canManageSites}
-            checkpointsCount={checkpointsCount}
-            personnelCount={personnelCount}
             onRefresh={loadData}
-            onCreateSite={handleCreateSite}
-            onUpdateSite={handleUpdateSite}
-            onDeleteSite={handleDeleteSite}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

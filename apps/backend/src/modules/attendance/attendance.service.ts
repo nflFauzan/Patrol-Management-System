@@ -168,15 +168,99 @@ export class AttendanceService {
     return 0;
   }
 
+  private async loadDynamicShiftsForSite(siteId?: string): Promise<any[]> {
+    if (!siteId) return [];
+    try {
+      const rows =
+        (await this.db.query<any>(
+          `SELECT name, start_time::text AS "startTime", end_time::text AS "endTime", target_roles AS "targetRoles"
+           FROM site_shifts
+           WHERE site_id = $1 AND is_active = true
+           ORDER BY sort_order ASC, created_at ASC`,
+          [siteId],
+        )) || [];
+      return rows.map((r) => ({
+        name: r.name,
+        startTime: String(r.startTime || '07:00:00'),
+        endTime: String(r.endTime || '15:00:00'),
+        targetRoles: Array.isArray(r.targetRoles) ? r.targetRoles : [],
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   /**
-   * Resolve shift policy using explicit user default_shift (roster) or fallback to WIB hour auto-detection
+   * Resolve shift policy using dynamic site_shifts (role-targeted > general) or fallback to legacy site shift columns
    */
   resolveShiftPolicy(
     user: { division?: string; role?: string; security_rank?: string; default_shift?: string },
     site: any,
     clockInDate: Date,
   ): { shiftName: string; shiftStartTime: string; shiftEndTime: string } {
+    const dynamicShifts = Array.isArray(site?.shifts) ? site.shifts : [];
     const defaultShift = String(user?.default_shift || 'AUTO').toUpperCase();
+
+    if (dynamicShifts.length > 0) {
+      const userRole = String(user?.role || '').toUpperCase();
+      const roleSpecific = dynamicShifts.filter(
+        (s: any) =>
+          Array.isArray(s.targetRoles) &&
+          s.targetRoles.some((r: string) => String(r).toUpperCase() === userRole),
+      );
+      const generalShifts = dynamicShifts.filter(
+        (s: any) => !Array.isArray(s.targetRoles) || s.targetRoles.length === 0,
+      );
+      const candidates =
+        roleSpecific.length > 0
+          ? roleSpecific
+          : generalShifts.length > 0
+            ? generalShifts
+            : dynamicShifts;
+
+      if (defaultShift !== 'AUTO') {
+        const keywordMatch = candidates.find((s: any) =>
+          String(s.name || '').toUpperCase().includes(defaultShift),
+        );
+        if (keywordMatch) {
+          return {
+            shiftName: keywordMatch.name,
+            shiftStartTime: keywordMatch.startTime,
+            shiftEndTime: keywordMatch.endTime,
+          };
+        }
+      }
+
+      const wibTimeParts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: DEFAULT_TIMEZONE,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+        .format(clockInDate)
+        .split(':');
+      const nowMins = (Number(wibTimeParts[0]) % 24) * 60 + Number(wibTimeParts[1] || 0);
+
+      let bestShift = candidates[0];
+      let bestDistance = Infinity;
+      for (const s of candidates) {
+        const [sh, sm] = String(s.startTime || '07:00').split(':').map(Number);
+        const startMins = (Number.isFinite(sh) ? sh : 7) * 60 + (Number.isFinite(sm) ? sm : 0);
+        const rawDiff = Math.abs(nowMins - startMins);
+        const circularDiff = Math.min(rawDiff, 1440 - rawDiff);
+        if (circularDiff < bestDistance) {
+          bestDistance = circularDiff;
+          bestShift = s;
+        }
+      }
+
+      return {
+        shiftName: bestShift.name,
+        shiftStartTime: bestShift.startTime,
+        shiftEndTime: bestShift.endTime,
+      };
+    }
+
     const isChief =
       defaultShift === 'CHIEF' ||
       String(user?.security_rank || '').toUpperCase() === 'CHIEF' ||
@@ -350,8 +434,13 @@ export class AttendanceService {
       `SELECT name, shift_pagi_in, shift_pagi_out, shift_siang_in, shift_siang_out, shift_malam_in, shift_malam_out, shift_staff_in, shift_staff_out, shift_chief_in, shift_chief_out, geofence_radius_meters FROM sites WHERE id = $1`,
       [dto.siteId],
     );
+    const siteShifts = await this.loadDynamicShiftsForSite(dto.siteId);
 
-    const { shiftName, shiftStartTime } = this.resolveShiftPolicy(user, site, clockInDate);
+    const { shiftName, shiftStartTime } = this.resolveShiftPolicy(
+      user,
+      site ? { ...site, shifts: siteShifts } : { shifts: siteShifts },
+      clockInDate,
+    );
 
     const lateMinutes = this.calculateLateMinutes(clockInDate, shiftStartTime, 15, shiftName);
     const isLate = lateMinutes > 0;
@@ -527,7 +616,8 @@ export class AttendanceService {
       clockOutDate,
       Number(existing.working_hours_per_day) || 8,
     );
-    const shiftPolicy = this.resolveShiftPolicy(existing, existing, clockInDate);
+    const siteShifts = await this.loadDynamicShiftsForSite(existing.site_id);
+    const shiftPolicy = this.resolveShiftPolicy(existing, { ...existing, shifts: siteShifts }, clockInDate);
     const earlyDepartureMinutes = this.calculateEarlyDepartureMinutes(
       clockInDate,
       clockOutDate,
@@ -1261,8 +1351,9 @@ export class AttendanceService {
       ? (dto.clockOutAt ? new Date(dto.clockOutAt) : null)
       : (existing.clock_out_at ? new Date(existing.clock_out_at) : null);
 
+    const siteShifts = newClockIn ? await this.loadDynamicShiftsForSite(existing.site_id) : [];
     const policy = newClockIn
-      ? this.resolveShiftPolicy(existing, existing, newClockIn)
+      ? this.resolveShiftPolicy(existing, { ...existing, shifts: siteShifts }, newClockIn)
       : { shiftName: existing.shift_name || 'Shift Pagi (07:00 - 15:00)', shiftStartTime: existing.shift_pagi_in || '07:00:00', shiftEndTime: existing.shift_pagi_out || '15:00:00' };
     const shiftName = dto.shiftName || policy.shiftName;
 

@@ -6,10 +6,11 @@ import { Search, Loader2, LocateFixed, MapPin, X } from 'lucide-react';
 interface AreaLeafletMapProps {
   latitude: number | null;
   longitude: number | null;
-  onChangeLocation: (lat: number, lng: number) => void;
-  mode: 'create' | 'edit';
+  onChangeLocation?: (lat: number, lng: number) => void;
+  mode: 'create' | 'edit' | 'view';
   areaName?: string;
   geofenceRadius?: number;
+  readOnly?: boolean;
 }
 
 function createGoldPinIcon(): L.DivIcon {
@@ -34,6 +35,7 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
   mode,
   areaName = 'Area / Site',
   geofenceRadius = 100,
+  readOnly = false,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const searchWrapperRef = useRef<HTMLDivElement>(null);
@@ -44,10 +46,12 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
   const onChangeLocationRef = useRef(onChangeLocation);
   const geofenceRadiusRef = useRef(geofenceRadius);
   const areaNameRef = useRef(areaName);
+  const readOnlyRef = useRef(readOnly);
 
   onChangeLocationRef.current = onChangeLocation;
   geofenceRadiusRef.current = geofenceRadius;
   areaNameRef.current = areaName;
+  readOnlyRef.current = readOnly;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -93,28 +97,30 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
         markerRef.current.setLatLng(latLng);
       } else {
         const marker = L.marker(latLng, {
-          draggable: true,
+          draggable: !readOnlyRef.current,
           riseOnHover: true,
           icon: createGoldPinIcon(),
         }).addTo(map);
 
-        marker.on('drag', (e: any) => {
-          const pos = e.target.getLatLng();
-          const rLat = parseFloat(pos.lat.toFixed(6));
-          const rLng = parseFloat(pos.lng.toFixed(6));
-          onChangeLocationRef.current(rLat, rLng);
-          if (circleRef.current) {
-            circleRef.current.setLatLng(pos);
-          }
-        });
+        if (!readOnlyRef.current) {
+          marker.on('drag', (e: any) => {
+            const pos = e.target.getLatLng();
+            const rLat = parseFloat(pos.lat.toFixed(6));
+            const rLng = parseFloat(pos.lng.toFixed(6));
+            onChangeLocationRef.current?.(rLat, rLng);
+            if (circleRef.current) {
+              circleRef.current.setLatLng(pos);
+            }
+          });
 
-        marker.on('dragend', (e: any) => {
-          const pos = e.target.getLatLng();
-          onChangeLocationRef.current(
-            parseFloat(pos.lat.toFixed(6)),
-            parseFloat(pos.lng.toFixed(6)),
-          );
-        });
+          marker.on('dragend', (e: any) => {
+            const pos = e.target.getLatLng();
+            onChangeLocationRef.current?.(
+              parseFloat(pos.lat.toFixed(6)),
+              parseFloat(pos.lng.toFixed(6)),
+            );
+          });
+        }
 
         markerRef.current = marker;
       }
@@ -141,12 +147,14 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
       }
     }
 
-    map.on('click', (ev: L.LeafletMouseEvent) => {
-      const lat = parseFloat(ev.latlng.lat.toFixed(6));
-      const lng = parseFloat(ev.latlng.lng.toFixed(6));
-      onChangeLocationRef.current(lat, lng);
-      upsertMarkerAndCircle(lat, lng);
-    });
+    if (!readOnlyRef.current) {
+      map.on('click', (ev: L.LeafletMouseEvent) => {
+        const lat = parseFloat(ev.latlng.lat.toFixed(6));
+        const lng = parseFloat(ev.latlng.lng.toFixed(6));
+        onChangeLocationRef.current?.(lat, lng);
+        upsertMarkerAndCircle(lat, lng);
+      });
+    }
 
     const timer = window.setTimeout(() => {
       map.invalidateSize();
@@ -187,21 +195,23 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
       markerRef.current.setLatLng(newLatLng);
     } else {
       const marker = L.marker(newLatLng, {
-        draggable: true,
+        draggable: !readOnly,
         riseOnHover: true,
         icon: createGoldPinIcon(),
       }).addTo(map);
 
-      marker.on('drag', (e: any) => {
-        const pos = e.target.getLatLng();
-        onChangeLocationRef.current(
-          parseFloat(pos.lat.toFixed(6)),
-          parseFloat(pos.lng.toFixed(6)),
-        );
-        if (circleRef.current) {
-          circleRef.current.setLatLng(pos);
-        }
-      });
+      if (!readOnly) {
+        marker.on('drag', (e: any) => {
+          const pos = e.target.getLatLng();
+          onChangeLocationRef.current?.(
+            parseFloat(pos.lat.toFixed(6)),
+            parseFloat(pos.lng.toFixed(6)),
+          );
+          if (circleRef.current) {
+            circleRef.current.setLatLng(pos);
+          }
+        });
+      }
       markerRef.current = marker;
     }
 
@@ -250,7 +260,7 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
   const handleSelectSearchResult = (item: any) => {
     const lat = parseFloat(parseFloat(item.lat).toFixed(6));
     const lon = parseFloat(parseFloat(item.lon).toFixed(6));
-    onChangeLocation(lat, lon);
+    onChangeLocation?.(lat, lon);
     if (mapInstanceRef.current) {
       mapInstanceRef.current.setView([lat, lon], 17);
     }
@@ -273,7 +283,7 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
       (position) => {
         const lat = parseFloat(position.coords.latitude.toFixed(6));
         const lng = parseFloat(position.coords.longitude.toFixed(6));
-        onChangeLocation(lat, lng);
+        onChangeLocation?.(lat, lng);
         if (mapInstanceRef.current) {
           mapInstanceRef.current.setView([lat, lng], 17);
         }
@@ -297,7 +307,8 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
 
   return (
     <div className="relative w-full space-y-2.5">
-      <div ref={searchWrapperRef} className="relative z-20">
+      {!readOnly && (
+        <div ref={searchWrapperRef} className="relative z-20">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search
@@ -400,7 +411,8 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
             )}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       <div className="relative rounded-[10px] overflow-hidden border border-[#2E2E32] bg-[#111113]">
         <div
@@ -411,7 +423,11 @@ export const AreaLeafletMap: React.FC<AreaLeafletMapProps> = ({
         <div className="px-3 py-2 bg-[#111113] border-t border-[#2E2E32] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A1A1A6]">
           <span className="flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
-            <span>Klik peta atau geser pin emas untuk presisi titik koordinat</span>
+            <span>
+              {readOnly
+                ? 'Titik pusat area dan radius batas absen geofence'
+                : 'Klik peta atau geser pin emas untuk presisi titik koordinat'}
+            </span>
           </span>
           <span className="font-mono tabular-nums text-[#F5F5F7]">
             {(latitude ?? -6.2088).toFixed(6)}, {(longitude ?? 106.8456).toFixed(6)} (Radius{' '}

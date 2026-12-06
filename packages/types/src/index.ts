@@ -146,6 +146,22 @@ export interface User {
   updatedAt: string;
 }
 
+export interface SiteShift {
+  id?: string;
+  siteId?: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  targetRoles: string[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface SiteRoleOption {
+  code: string;
+  name: string;
+}
+
 export interface Site {
   id: string;
   code: string;
@@ -160,7 +176,8 @@ export interface Site {
   latitude: number;
   longitude: number;
   geofenceRadiusMeters: number;
-  // Shift Schedules per Site
+  shifts?: SiteShift[];
+  // Shift Schedules per Site (legacy fallback)
   shiftPagiIn?: string;
   shiftPagiOut?: string;
   shiftSiangIn?: string;
@@ -185,6 +202,27 @@ export interface Site {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SiteDetailResponse {
+  site: Site;
+  checkpoints: Array<{
+    id: string;
+    name: string;
+    category?: string;
+    locationDetail?: string | null;
+    qrCodeToken?: string;
+    isActive?: boolean;
+  }>;
+  personnel: Array<{
+    id: string;
+    fullName: string;
+    username: string;
+    role: string;
+    division?: string;
+    securityRank?: string | null;
+    isActive?: boolean;
+  }>;
 }
 
 export interface Checkpoint {
