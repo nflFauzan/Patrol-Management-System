@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { Site } from '@patrol/types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api/v1';
 
@@ -19,11 +20,13 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor to handle 401 unauthenticated
+// Response interceptor to handle 401 unauthenticated (never wipe active session on password check endpoints)
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const reqUrl = String(error.config?.url || '');
+    const isCredentialCheck = reqUrl.includes('/auth/verify-password') || reqUrl.includes('/auth/login');
+    if (error.response?.status === 401 && !isCredentialCheck) {
       localStorage.removeItem('patrol_auth_token');
     }
     return Promise.reject(error);
@@ -109,6 +112,10 @@ export const attendanceApi = {
         const res = await apiClient.patch(`/auth/users/${userId}/photo`, { photoKey });
         return res.data;
       },
+      verifyPassword: async (password: string): Promise<{ valid: boolean }> => {
+        const res = await apiClient.post('/auth/verify-password', { password });
+        return res.data;
+      },
     };
 
     export const broadcastApi = {
@@ -119,8 +126,22 @@ export const attendanceApi = {
     };
 
     export const sitesApi = {
-      getAll: async () => {
-        const res = await apiClient.get('/sites');
+      getAll: async (includeInactive = false): Promise<Site[]> => {
+        const res = await apiClient.get('/sites', {
+          params: includeInactive ? { includeInactive: 'true' } : undefined,
+        });
+        return res.data;
+      },
+      create: async (data: Partial<Site>): Promise<Site> => {
+        const res = await apiClient.post('/sites', data);
+        return res.data;
+      },
+      update: async (id: string, data: Partial<Site>): Promise<Site> => {
+        const res = await apiClient.put(`/sites/${id}`, data);
+        return res.data;
+      },
+      remove: async (id: string): Promise<{ id: string; deleted: boolean }> => {
+        const res = await apiClient.delete(`/sites/${id}`);
         return res.data;
       },
     };

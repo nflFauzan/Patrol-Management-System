@@ -231,6 +231,28 @@ export class AuthService {
     };
   }
 
+  async verifyCurrentPassword(userId: string, password: string): Promise<{ valid: boolean }> {
+    if (!password || !password.trim()) {
+      throw new BadRequestException('Password admin wajib diisi.');
+    }
+
+    const userRow = await this.db.queryOne<{ id: string; password_hash: string; is_active: boolean }>(
+      `SELECT id, password_hash, is_active FROM users WHERE id = $1 LIMIT 1`,
+      [userId],
+    );
+
+    if (!userRow || !userRow.is_active) {
+      throw new UnauthorizedException('Sesi pengguna tidak valid.');
+    }
+
+    const isMatch = await bcrypt.compare(password, userRow.password_hash);
+    if (!isMatch) {
+      throw new BadRequestException('Password admin tidak sesuai.');
+    }
+
+    return { valid: true };
+  }
+
   async getProfile(userId: string): Promise<User> {
     const user = await this.db.queryOne<any>(
       `SELECT 

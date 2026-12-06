@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { SitesService } from './sites.service';
 import { DatabaseService } from '../../database/database.service';
 
@@ -88,12 +88,39 @@ describe('SitesService (Area & Site Management + PostGIS Geofence)', () => {
       expect(params[9]).toBe(-6.2088); // lat ($10)
       expect(params[10]).toBe(106.8456); // lon ($11)
     });
+
+    it('should throw ConflictException when site code already exists (PostgreSQL 23505)', async () => {
+      const dupErr: any = new Error('duplicate key value violates unique constraint "sites_code_unique"');
+      dupErr.code = '23505';
+      (dbMock.queryOne as jest.Mock).mockRejectedValueOnce(dupErr);
+
+      await expect(
+        service.create({
+          name: 'Site Duplikat',
+          code: 'HQJKT-1111',
+          latitude: -6.2088,
+          longitude: 106.8456,
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
   });
 
   describe('update & remove', () => {
     it('should throw NotFoundException when updating non-existent site', async () => {
       (dbMock.queryOne as jest.Mock).mockResolvedValueOnce(null);
       await expect(service.update('missing-id', { name: 'Baru' })).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ConflictException when updating site to an existing code (PostgreSQL 23505)', async () => {
+      const dupErr: any = new Error('duplicate key value violates unique constraint "sites_code_unique"');
+      dupErr.code = '23505';
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce(sampleRow)
+        .mockRejectedValueOnce(dupErr);
+
+      await expect(
+        service.update(sampleRow.id, { code: 'USED-CODE' }),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('should update site fields and coordinates', async () => {

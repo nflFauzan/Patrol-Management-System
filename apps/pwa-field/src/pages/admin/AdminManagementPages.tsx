@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Site } from '@patrol/types';
 import { UnifiedShell } from '../../components/layout/UnifiedShell';
-import { apiClient } from '../../services/api';
+import { AreaManagementPanel } from '../../components/admin/AreaManagementPanel';
+import { useAuth } from '../../context/AuthContext';
+import { apiClient, sitesApi } from '../../services/api';
 import { CheckCircle2, AlertTriangle, Printer, UserCheck, Send, Shield } from 'lucide-react';
 
 export const AdminAttendancePage: React.FC = () => {
@@ -197,15 +200,80 @@ export const AdminLeavePage: React.FC = () => {
   );
 };
 
+const SITE_MANAGER_ROLES = new Set(['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SUPER_ADMIN']);
+
 export const AdminLocationsPage: React.FC = () => {
-  const [sites, setSites] = useState<any[]>([]);
+  const { user } = useAuth();
+  const [sites, setSites] = useState<Site[]>([]);
   const [checkpoints, setCheckpoints] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<'sites' | 'checkpoints'>('sites');
 
-  useEffect(() => {
-    apiClient.get('/sites').then((r) => setSites(r.data || [])).catch(() => setSites([]));
-    apiClient.get('/checkpoints').then((r) => setCheckpoints(r.data || [])).catch(() => setCheckpoints([]));
+  const canManageSites = Boolean(user?.role && SITE_MANAGER_ROLES.has(user.role));
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [sitesRes, checkpointsRes, usersRes] = await Promise.all([
+        sitesApi.getAll(true),
+        apiClient.get('/checkpoints').then((r) => r.data || []).catch(() => []),
+        apiClient.get('/users').then((r) => r.data || []).catch(() => []),
+      ]);
+      setSites(Array.isArray(sitesRes) ? sitesRes : []);
+      setCheckpoints(Array.isArray(checkpointsRes) ? checkpointsRes : []);
+      setUsers(Array.isArray(usersRes) ? usersRes : []);
+    } catch (err: any) {
+      setLoadError(
+        err?.response?.data?.message || err?.message || 'Gagal memuat data Area & Site dari server.',
+      );
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const checkpointsCount = useMemo(() => {
+    const map: Record<string, number> = {};
+    checkpoints.forEach((c) => {
+      if (c.siteId) {
+        map[c.siteId] = (map[c.siteId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [checkpoints]);
+
+  const personnelCount = useMemo(() => {
+    const map: Record<string, number> = {};
+    users.forEach((u) => {
+      if (u.siteId) {
+        map[u.siteId] = (map[u.siteId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [users]);
+
+  const handleCreateSite = async (payload: Partial<Site>): Promise<Site> => {
+    const created = await sitesApi.create(payload);
+    await loadData();
+    return created;
+  };
+
+  const handleUpdateSite = async (id: string, payload: Partial<Site>): Promise<Site> => {
+    const updated = await sitesApi.update(id, payload);
+    await loadData();
+    return updated;
+  };
+
+  const handleDeleteSite = async (id: string): Promise<void> => {
+    await sitesApi.remove(id);
+    await loadData();
+  };
 
   return (
     <UnifiedShell title="Lokasi & Pos QR">
@@ -215,43 +283,50 @@ export const AdminLocationsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTab('sites')}
-              className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold ${
-                tab === 'sites' ? 'bg-[#D4A84B] text-[#0B0B0D]' : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6]'
+              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition ${
+                tab === 'sites'
+                  ? 'bg-[#D4A84B] text-[#0B0B0D]'
+                  : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
               }`}
             >
-              Area & Site ({sites.length})
+              Area &amp; Site ({sites.length})
             </button>
             <button
               type="button"
               onClick={() => setTab('checkpoints')}
-              className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold ${
-                tab === 'checkpoints' ? 'bg-[#D4A84B] text-[#0B0B0D]' : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6]'
+              className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold transition ${
+                tab === 'checkpoints'
+                  ? 'bg-[#D4A84B] text-[#0B0B0D]'
+                  : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
               }`}
             >
-              Pos & Stiker QR ({checkpoints.length})
+              Pos &amp; Stiker QR ({checkpoints.length})
             </button>
           </div>
           {tab === 'checkpoints' && (
             <button
               type="button"
               onClick={() => window.print()}
-              className="min-h-[40px] px-4 rounded-[10px] bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] flex items-center gap-1.5"
+              className="min-h-[44px] px-4 rounded-[10px] bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] flex items-center gap-1.5"
             >
-              <Printer className="w-4 h-4" /> Cetak Daftar Pos QR
+              <Printer className="w-4 h-4" aria-hidden="true" /> Cetak Daftar Pos QR
             </button>
           )}
         </div>
 
         {tab === 'sites' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {sites.map((s) => (
-              <div key={s.id} className="bg-[#1A1A1D] border border-[#2E2E32] rounded-[10px] p-4 text-xs space-y-1">
-                <p className="text-sm font-semibold text-[#F5F5F7]">{s.name}</p>
-                <p className="text-[#A1A1A6]">{s.address || '-'}</p>
-                <p className="text-[#D4A84B]">Radius Batas Absen: {s.geofenceRadiusMeters || 100} meter</p>
-              </div>
-            ))}
-          </div>
+          <AreaManagementPanel
+            sites={sites}
+            loading={loading}
+            loadError={loadError}
+            canManage={canManageSites}
+            checkpointsCount={checkpointsCount}
+            personnelCount={personnelCount}
+            onRefresh={loadData}
+            onCreateSite={handleCreateSite}
+            onUpdateSite={handleUpdateSite}
+            onDeleteSite={handleDeleteSite}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {checkpoints.map((cp) => (

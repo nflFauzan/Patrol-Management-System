@@ -33,8 +33,86 @@ html, body {
   transition: transform 0.85s linear;
 }
 
+/* Disable laggy transform transition on draggable Area pin markers */
+.area-map-no-lag .leaflet-marker-pane .leaflet-marker-icon {
+  transition: none !important;
+}
+
+/* Dark + Gold Leaflet controls theme */
+.area-map-dark .leaflet-bar {
+  border: 1px solid #2E2E32 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.area-map-dark .leaflet-bar a {
+  background-color: #1A1A1D !important;
+  color: #F5F5F7 !important;
+  border-bottom: 1px solid #2E2E32 !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.area-map-dark .leaflet-bar a:hover {
+  background-color: #242428 !important;
+  color: #D4A84B !important;
+}
+.area-map-dark .leaflet-control-attribution {
+  background: rgba(11, 11, 13, 0.78) !important;
+  color: #A1A1A6 !important;
+  font-size: 10px !important;
+}
+.area-map-dark .leaflet-control-attribution a {
+  color: #D4A84B !important;
+}
+.area-map-dark .leaflet-popup-content-wrapper,
+.area-map-dark .leaflet-popup-tip {
+  background: #1A1A1D !important;
+  color: #F5F5F7 !important;
+  border: 1px solid #2E2E32 !important;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: rgba(212, 168, 75, 0.3);
+  color: #F5F5F7;
+}
+
+button:not(:disabled),
+a[href],
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-surface-enter {
+  animation: surfaceEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-surface-enter {
+    animation: none !important;
+  }
+  .leaflet-marker-pane .leaflet-marker-icon {
+    transition: none !important;
+  }
 }
 
 /* Subtle dark scrollbar */

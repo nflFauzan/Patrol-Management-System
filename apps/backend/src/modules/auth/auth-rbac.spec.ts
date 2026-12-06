@@ -303,4 +303,34 @@ describe('AuthService - RBAC & Approval Extensions', () => {
       }
     });
   });
+
+  describe('verifyCurrentPassword()', () => {
+    it('should throw BadRequestException when password is empty', async () => {
+      await expect(authService.verifyCurrentPassword('u-admin', '   ')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should return { valid: true } when password matches current user hash', async () => {
+      const hash = await bcrypt.hash('admin123', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-admin',
+        password_hash: hash,
+        is_active: true,
+      });
+
+      const res = await authService.verifyCurrentPassword('u-admin', 'admin123');
+      expect(res).toEqual({ valid: true });
+    });
+
+    it('should throw BadRequestException when password is incorrect without mutating failed_login_attempts', async () => {
+      const hash = await bcrypt.hash('admin123', 10);
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce({
+        id: 'u-admin',
+        password_hash: hash,
+        is_active: true,
+      });
+
+      await expect(authService.verifyCurrentPassword('u-admin', 'wrongpass')).rejects.toThrow(BadRequestException);
+      expect(dbMock.query).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { Site } from '@patrol/types';
 
@@ -149,59 +149,66 @@ export class SitesService implements OnModuleInit {
     const radius = Math.min(5000, Math.max(20, Number(data.geofenceRadiusMeters) || 100));
     const code = this.generateSiteCode(name, data.code);
 
-    const row = await this.db.queryOne<any>(
-      `
-      INSERT INTO sites (
-        code, name, description, address, city, facility_type,
-        pic_name, pic_phone, operational_hours,
-        coordinates, geofence_radius_meters, is_active,
-        shift_pagi_in, shift_pagi_out,
-        shift_siang_in, shift_siang_out,
-        shift_malam_in, shift_malam_out,
-        shift_staff_in, shift_staff_out,
-        shift_chief_in, shift_chief_out
-      )
-      VALUES (
-        $1, $2, $3, $4, $5, $6,
-        $7, $8, $9,
-        ST_SetSRID(ST_MakePoint(($11)::double precision, ($10)::double precision), 4326),
-        $12, $13,
-        $14::time, $15::time,
-        $16::time, $17::time,
-        $18::time, $19::time,
-        $20::time, $21::time,
-        $22::time, $23::time
-      )
-      RETURNING ${SITE_SELECT_COLUMNS}
-    `,
-      [
-        code,
-        name,
-        data.description?.trim() || null,
-        data.address?.trim() || 'Indonesia',
-        data.city?.trim() || 'Indonesia',
-        data.facilityType?.trim() || 'Kantor',
-        data.picName?.trim() || null,
-        data.picPhone?.trim() || null,
-        data.operationalHours?.trim() || null,
-        lat,
-        lon,
-        radius,
-        data.isActive ?? true,
-        this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, '07:00:00'),
-        this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, '15:00:00'),
-        this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, '15:00:00'),
-        this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, '23:00:00'),
-        this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, '23:00:00'),
-        this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, '07:00:00'),
-        this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, '08:00:00'),
-        this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, '17:00:00'),
-        this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, '08:00:00'),
-        this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, '17:00:00'),
-      ],
-    );
+    try {
+      const row = await this.db.queryOne<any>(
+        `
+        INSERT INTO sites (
+          code, name, description, address, city, facility_type,
+          pic_name, pic_phone, operational_hours,
+          coordinates, geofence_radius_meters, is_active,
+          shift_pagi_in, shift_pagi_out,
+          shift_siang_in, shift_siang_out,
+          shift_malam_in, shift_malam_out,
+          shift_staff_in, shift_staff_out,
+          shift_chief_in, shift_chief_out
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9,
+          ST_SetSRID(ST_MakePoint(($11)::double precision, ($10)::double precision), 4326),
+          $12, $13,
+          $14::time, $15::time,
+          $16::time, $17::time,
+          $18::time, $19::time,
+          $20::time, $21::time,
+          $22::time, $23::time
+        )
+        RETURNING ${SITE_SELECT_COLUMNS}
+      `,
+        [
+          code,
+          name,
+          data.description?.trim() || null,
+          data.address?.trim() || 'Indonesia',
+          data.city?.trim() || 'Indonesia',
+          data.facilityType?.trim() || 'Kantor',
+          data.picName?.trim() || null,
+          data.picPhone?.trim() || null,
+          data.operationalHours?.trim() || null,
+          lat,
+          lon,
+          radius,
+          data.isActive ?? true,
+          this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, '07:00:00'),
+          this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, '15:00:00'),
+          this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, '15:00:00'),
+          this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, '23:00:00'),
+          this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, '23:00:00'),
+          this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, '07:00:00'),
+          this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, '08:00:00'),
+          this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, '17:00:00'),
+          this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, '08:00:00'),
+          this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, '17:00:00'),
+        ],
+      );
 
-    return this.mapRow(row);
+      return this.mapRow(row);
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new ConflictException('Kode Area sudah digunakan oleh site lain.');
+      }
+      throw err;
+    }
   }
 
   async update(id: string, data: Partial<Site>): Promise<Site> {
@@ -217,67 +224,74 @@ export class SitesService implements OnModuleInit {
     );
     const code = data.code?.trim() ? data.code.trim().toUpperCase().slice(0, 20) : existing.code;
 
-    const row = await this.db.queryOne<any>(
-      `
-      UPDATE sites
-      SET
-        code = $2,
-        name = $3,
-        description = $4,
-        address = $5,
-        city = $6,
-        facility_type = $7,
-        pic_name = $8,
-        pic_phone = $9,
-        operational_hours = $10,
-        coordinates = ST_SetSRID(ST_MakePoint(($12)::double precision, ($11)::double precision), 4326),
-        geofence_radius_meters = $13,
-        is_active = $14,
-        shift_pagi_in = $15::time,
-        shift_pagi_out = $16::time,
-        shift_siang_in = $17::time,
-        shift_siang_out = $18::time,
-        shift_malam_in = $19::time,
-        shift_malam_out = $20::time,
-        shift_staff_in = $21::time,
-        shift_staff_out = $22::time,
-        shift_chief_in = $23::time,
-        shift_chief_out = $24::time,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = $1
-      RETURNING ${SITE_SELECT_COLUMNS}
-    `,
-      [
-        id,
-        code,
-        name,
-        data.description !== undefined ? data.description?.trim() || null : existing.description ?? null,
-        data.address !== undefined ? data.address?.trim() || '' : existing.address,
-        data.city !== undefined ? data.city?.trim() || 'Indonesia' : existing.city,
-        data.facilityType !== undefined ? data.facilityType?.trim() || 'Kantor' : existing.facilityType ?? 'Kantor',
-        data.picName !== undefined ? data.picName?.trim() || null : existing.picName ?? null,
-        data.picPhone !== undefined ? data.picPhone?.trim() || null : existing.picPhone ?? null,
-        data.operationalHours !== undefined
-          ? data.operationalHours?.trim() || null
-          : existing.operationalHours ?? null,
-        lat,
-        lon,
-        radius,
-        data.isActive ?? existing.isActive,
-        this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, existing.shiftPagiIn || '07:00:00'),
-        this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, existing.shiftPagiOut || '15:00:00'),
-        this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, existing.shiftSiangIn || '15:00:00'),
-        this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, existing.shiftSiangOut || '23:00:00'),
-        this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, existing.shiftMalamIn || '23:00:00'),
-        this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, existing.shiftMalamOut || '07:00:00'),
-        this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, existing.shiftStaffIn || '08:00:00'),
-        this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, existing.shiftStaffOut || '17:00:00'),
-        this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, existing.shiftChiefIn || '08:00:00'),
-        this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, existing.shiftChiefOut || '17:00:00'),
-      ],
-    );
+    try {
+      const row = await this.db.queryOne<any>(
+        `
+        UPDATE sites
+        SET
+          code = $2,
+          name = $3,
+          description = $4,
+          address = $5,
+          city = $6,
+          facility_type = $7,
+          pic_name = $8,
+          pic_phone = $9,
+          operational_hours = $10,
+          coordinates = ST_SetSRID(ST_MakePoint(($12)::double precision, ($11)::double precision), 4326),
+          geofence_radius_meters = $13,
+          is_active = $14,
+          shift_pagi_in = $15::time,
+          shift_pagi_out = $16::time,
+          shift_siang_in = $17::time,
+          shift_siang_out = $18::time,
+          shift_malam_in = $19::time,
+          shift_malam_out = $20::time,
+          shift_staff_in = $21::time,
+          shift_staff_out = $22::time,
+          shift_chief_in = $23::time,
+          shift_chief_out = $24::time,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1
+        RETURNING ${SITE_SELECT_COLUMNS}
+      `,
+        [
+          id,
+          code,
+          name,
+          data.description !== undefined ? data.description?.trim() || null : existing.description ?? null,
+          data.address !== undefined ? data.address?.trim() || '' : existing.address,
+          data.city !== undefined ? data.city?.trim() || 'Indonesia' : existing.city,
+          data.facilityType !== undefined ? data.facilityType?.trim() || 'Kantor' : existing.facilityType ?? 'Kantor',
+          data.picName !== undefined ? data.picName?.trim() || null : existing.picName ?? null,
+          data.picPhone !== undefined ? data.picPhone?.trim() || null : existing.picPhone ?? null,
+          data.operationalHours !== undefined
+            ? data.operationalHours?.trim() || null
+            : existing.operationalHours ?? null,
+          lat,
+          lon,
+          radius,
+          data.isActive ?? existing.isActive,
+          this.sanitizeTime(data.shiftPagiIn || data.shiftPagiMasuk, existing.shiftPagiIn || '07:00:00'),
+          this.sanitizeTime(data.shiftPagiOut || data.shiftPagiPulang, existing.shiftPagiOut || '15:00:00'),
+          this.sanitizeTime(data.shiftSiangIn || data.shiftSiangMasuk, existing.shiftSiangIn || '15:00:00'),
+          this.sanitizeTime(data.shiftSiangOut || data.shiftSiangPulang, existing.shiftSiangOut || '23:00:00'),
+          this.sanitizeTime(data.shiftMalamIn || data.shiftMalamMasuk, existing.shiftMalamIn || '23:00:00'),
+          this.sanitizeTime(data.shiftMalamOut || data.shiftMalamPulang, existing.shiftMalamOut || '07:00:00'),
+          this.sanitizeTime(data.shiftStaffIn || data.shiftStafMasuk, existing.shiftStaffIn || '08:00:00'),
+          this.sanitizeTime(data.shiftStaffOut || data.shiftStafPulang, existing.shiftStaffOut || '17:00:00'),
+          this.sanitizeTime(data.shiftChiefIn || data.shiftChiefMasuk, existing.shiftChiefIn || '08:00:00'),
+          this.sanitizeTime(data.shiftChiefOut || data.shiftChiefPulang, existing.shiftChiefOut || '17:00:00'),
+        ],
+      );
 
-    return this.mapRow(row);
+      return this.mapRow(row);
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new ConflictException('Kode Area sudah digunakan oleh site lain.');
+      }
+      throw err;
+    }
   }
 
   async remove(id: string): Promise<{ id: string; deleted: boolean }> {

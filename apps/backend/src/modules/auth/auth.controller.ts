@@ -23,6 +23,16 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Post('verify-password')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async verifyPassword(
+    @CurrentUser() user: User,
+    @Body('password') password: string,
+  ): Promise<{ valid: boolean }> {
+    return this.authService.verifyCurrentPassword(user.id, password);
+  }
+
   @Get('me')
   @UseGuards(JwtAuthGuard)
   async getProfile(@CurrentUser() user: User): Promise<User> {
