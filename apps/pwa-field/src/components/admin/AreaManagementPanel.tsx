@@ -302,7 +302,7 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
 
                         <td className="py-3.5 px-4 align-middle">
                           <Link
-                            to={`/lokasi/area/${site.id}`}
+                            to={`/lokasi/detail/${site.id}`}
                             className="font-semibold text-[13px] text-[#F5F5F7] hover:text-[#D4A84B] transition-colors inline-block"
                           >
                             {site.name}
@@ -393,7 +393,7 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
                         </span>
                         <div>
                           <Link
-                            to={`/lokasi/area/${site.id}`}
+                            to={`/lokasi/detail/${site.id}`}
                             className="text-sm font-semibold text-[#F5F5F7] hover:text-[#D4A84B] break-words"
                           >
                             {site.name}

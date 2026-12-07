@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import type { Site, SiteDetailResponse, SiteRoleOption } from '@patrol/types';
+import type { CheckpointMasterItem, Site, SiteDetailResponse, SiteRoleOption } from '@patrol/types';
 import { UnifiedShell } from '../../components/layout/UnifiedShell';
 import { AreaFormView } from '../../components/admin/AreaFormView';
 import { AreaLeafletMap } from '../../components/admin/AreaLeafletMap';
 import { DeleteAreaConfirmModal } from '../../components/admin/DeleteAreaConfirmModal';
+import { CheckpointFormModal } from '../../components/admin/CheckpointFormModal';
+import { DeleteCheckpointConfirmModal } from '../../components/admin/DeleteCheckpointConfirmModal';
+import { PrintCheckpointQrModal } from '../../components/admin/PrintCheckpointQrModal';
+import { BatchPrintCheckpointQrModal } from '../../components/admin/BatchPrintCheckpointQrModal';
 import { useAuth } from '../../context/AuthContext';
 import { sitesApi } from '../../services/api';
+import { CHECKPOINT_CATEGORY_OPTIONS, getCategoryMeta } from '../../utils/checkpointQr';
 import {
   ArrowLeft,
   Building2,
@@ -17,6 +22,7 @@ import {
   MessageCircle,
   Pencil,
   Phone,
+  Printer,
   QrCode,
   ShieldAlert,
   Trash2,
@@ -25,6 +31,13 @@ import {
 } from 'lucide-react';
 
 const SITE_MANAGER_ROLES = new Set(['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SUPER_ADMIN']);
+const CHECKPOINT_MANAGER_ROLES = new Set([
+  'ADMIN_SUPER',
+  'ADMIN_AREA',
+  'OPS_MANAGER',
+  'SITE_SUPERVISOR',
+  'SUPER_ADMIN',
+]);
 
 const ROLE_LABELS_FALLBACK: Record<string, string> = {
   SECURITY_OFFICER: 'Security Officer',
@@ -83,7 +96,7 @@ export const AdminAreaEditPage: React.FC = () => {
   const handleSubmit = async (payload: Partial<Site>) => {
     if (!id) return;
     const updated = await sitesApi.update(id, payload);
-    navigate(`/lokasi/area/${id}`, {
+    navigate(`/lokasi/detail/${id}`, {
       state: { toast: `Perubahan area "${updated.name || payload.name}" berhasil disimpan.` },
     });
   };
@@ -111,7 +124,7 @@ export const AdminAreaEditPage: React.FC = () => {
           mode="edit"
           initialSite={site}
           onSubmit={handleSubmit}
-          onCancel={() => navigate(`/lokasi/area/${id}`)}
+          onCancel={() => navigate(`/lokasi/detail/${id}`)}
         />
       )}
     </UnifiedShell>
@@ -119,7 +132,8 @@ export const AdminAreaEditPage: React.FC = () => {
 };
 
 export const AdminAreaDetailPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { siteId, id } = useParams<{ siteId?: string; id?: string }>();
+  const resolvedSiteId = siteId || id;
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -129,10 +143,20 @@ export const AdminAreaDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [resourceTab, setResourceTab] = useState<'checkpoints' | 'personnel'>('checkpoints');
+  const [checkpointCategoryFilter, setCheckpointCategoryFilter] = useState<string>('');
   const [deleteTarget, setDeleteTarget] = useState<Site | null>(null);
+  const [cpFormState, setCpFormState] = useState<{
+    isOpen: boolean;
+    mode: 'create' | 'edit';
+    checkpoint: CheckpointMasterItem | null;
+  }>({ isOpen: false, mode: 'create', checkpoint: null });
+  const [cpDeleteTarget, setCpDeleteTarget] = useState<CheckpointMasterItem | null>(null);
+  const [cpPrintTarget, setCpPrintTarget] = useState<CheckpointMasterItem | null>(null);
+  const [isBatchPrintOpen, setIsBatchPrintOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const canManage = Boolean(user?.role && SITE_MANAGER_ROLES.has(user.role));
+  const canManageCheckpoints = Boolean(user?.role && CHECKPOINT_MANAGER_ROLES.has(user.role));
 
   useEffect(() => {
     const stateToast = (location.state as any)?.toast;
@@ -143,12 +167,12 @@ export const AdminAreaDetailPage: React.FC = () => {
   }, [location.state, location.pathname, navigate]);
 
   const loadDetail = useCallback(async () => {
-    if (!id) return;
+    if (!resolvedSiteId) return;
     setLoading(true);
     setError(null);
     try {
       const [detailRes, rolesRes] = await Promise.all([
-        sitesApi.getDetail(id),
+        sitesApi.getDetail(resolvedSiteId),
         sitesApi.getShiftRoles().catch(() => []),
       ]);
       setDetail(detailRes);
@@ -158,7 +182,7 @@ export const AdminAreaDetailPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [resolvedSiteId]);
 
   useEffect(() => {
     loadDetail();
@@ -173,9 +197,37 @@ export const AdminAreaDetailPage: React.FC = () => {
   }, [roleOptions]);
 
   const site = detail?.site;
-  const checkpoints = detail?.checkpoints || [];
+  const rawCheckpoints = detail?.checkpoints || [];
   const personnel = detail?.personnel || [];
   const shifts = site?.shifts || [];
+
+  const checkpoints: CheckpointMasterItem[] = useMemo(() => {
+    if (!site) return [];
+    return rawCheckpoints.map((cp) => ({
+      id: cp.id,
+      siteId: cp.siteId || site.id,
+      siteName: site.name,
+      qrCodeToken: cp.qrCodeToken || cp.id,
+      category: cp.category || 'Security',
+      name: cp.name,
+      locationDetail: cp.locationDetail || null,
+      taskDescription: cp.taskDescription || null,
+      assetType: cp.assetType || 'General Asset',
+      latitude: site.latitude,
+      longitude: site.longitude,
+      allowedDistanceMeters: site.geofenceRadiusMeters,
+      isActive: cp.isActive !== false,
+      createdAt: site.createdAt,
+      updatedAt: site.updatedAt,
+    }));
+  }, [rawCheckpoints, site]);
+
+  const filteredCheckpoints = useMemo(() => {
+    if (!checkpointCategoryFilter) return checkpoints;
+    return checkpoints.filter(
+      (cp) => getCategoryMeta(cp.category).value === checkpointCategoryFilter,
+    );
+  }, [checkpoints, checkpointCategoryFilter]);
 
   const whatsappHref = useMemo(() => {
     const digits = (site?.picPhone || '').replace(/\D/g, '');
@@ -229,7 +281,7 @@ export const AdminAreaDetailPage: React.FC = () => {
             <div className="space-y-1.5 min-w-0">
               <div className="text-xs text-[#A1A1A6] flex items-center gap-1.5">
                 <Link to="/lokasi" className="hover:text-[#D4A84B] transition-colors">
-                  Lokasi &amp; Pos QR
+                  Lokasi &amp; Area
                 </Link>
                 <span>/</span>
                 <span className="text-[#F5F5F7]">Detail Area</span>
@@ -415,63 +467,202 @@ export const AdminAreaDetailPage: React.FC = () => {
 
               {/* Checkpoints & Personnel Resources */}
               <section className="rounded-[12px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
-                <div className="flex flex-wrap gap-2 border-b border-[#2E2E32] pb-3">
-                  <button
-                    type="button"
-                    onClick={() => setResourceTab('checkpoints')}
-                    className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      resourceTab === 'checkpoints'
-                        ? 'bg-[#D4A84B] text-[#0B0B0D]'
-                        : 'bg-[#111113] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    <QrCode className="w-4 h-4" aria-hidden="true" />
-                    <span>Pos Checkpoint QR ({checkpoints.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setResourceTab('personnel')}
-                    className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                      resourceTab === 'personnel'
-                        ? 'bg-[#D4A84B] text-[#0B0B0D]'
-                        : 'bg-[#111113] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    <Users className="w-4 h-4" aria-hidden="true" />
-                    <span>Personil Bertugas ({personnel.length})</span>
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2E32] pb-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setResourceTab('checkpoints')}
+                      className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        resourceTab === 'checkpoints'
+                          ? 'bg-[#D4A84B] text-[#0B0B0D]'
+                          : 'bg-[#111113] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      <QrCode className="w-4 h-4" aria-hidden="true" />
+                      <span>Pos Checkpoint QR ({checkpoints.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResourceTab('personnel')}
+                      className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        resourceTab === 'personnel'
+                          ? 'bg-[#D4A84B] text-[#0B0B0D]'
+                          : 'bg-[#111113] border border-[#2E2E32] text-[#A1A1A6] hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      <Users className="w-4 h-4" aria-hidden="true" />
+                      <span>Personil Bertugas ({personnel.length})</span>
+                    </button>
+                  </div>
+
+                  {resourceTab === 'checkpoints' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {filteredCheckpoints.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setIsBatchPrintOpen(true)}
+                          className="min-h-[40px] px-3.5 rounded-[10px] bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
+                          <span>Cetak QR A4</span>
+                        </button>
+                      )}
+                      {canManageCheckpoints && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCpFormState({ isOpen: true, mode: 'create', checkpoint: null })
+                          }
+                          className="min-h-[40px] px-3.5 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                        >
+                          <span>+ Tambah Checkpoint di Area Ini</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {resourceTab === 'checkpoints' ? (
-                  checkpoints.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-[#A1A1A6]">
-                      Belum ada pos checkpoint QR pada area ini.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {checkpoints.map((cp) => (
-                        <div
-                          key={cp.id}
-                          className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3 text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-[#F5F5F7]">{cp.name}</span>
-                            {cp.category && (
-                              <span className="text-[11px] text-[#D4A84B]">{cp.category}</span>
-                            )}
-                          </div>
-                          {cp.locationDetail && (
-                            <p className="text-[#A1A1A6]">{cp.locationDetail}</p>
-                          )}
-                          {cp.qrCodeToken && (
-                            <p className="font-mono text-[11px] text-[#A1A1A6]">
-                              Kode QR: <span className="text-[#F5F5F7]">{cp.qrCodeToken}</span>
-                            </p>
-                          )}
+                  <div className="space-y-3">
+                    {checkpoints.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5 bg-[#111113] border border-[#2E2E32] rounded-[10px] p-1">
+                          <button
+                            type="button"
+                            onClick={() => setCheckpointCategoryFilter('')}
+                            className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium transition-colors ${
+                              checkpointCategoryFilter === ''
+                                ? 'bg-[#242428] text-[#D4A84B] border border-[#D4A84B]/30'
+                                : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
+                            }`}
+                          >
+                            Semua ({checkpoints.length})
+                          </button>
+                          {CHECKPOINT_CATEGORY_OPTIONS.map((opt) => {
+                            const count = checkpoints.filter(
+                              (c) => getCategoryMeta(c.category).value === opt.value,
+                            ).length;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => setCheckpointCategoryFilter(opt.value)}
+                                className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium transition-colors tabular-nums ${
+                                  checkpointCategoryFilter === opt.value
+                                    ? 'bg-[#242428] text-[#D4A84B] border border-[#D4A84B]/30'
+                                    : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
+                                }`}
+                              >
+                                {opt.shortLabel} ({count})
+                              </button>
+                            );
+                          })}
                         </div>
-                      ))}
-                    </div>
-                  )
+                        <Link
+                          to={`/lokasi/checkpoint?siteId=${site.id}`}
+                          className="text-[11px] font-medium text-[#D4A84B] hover:underline"
+                        >
+                          Kelola di Halaman Checkpoint QR
+                        </Link>
+                      </div>
+                    )}
+
+                    {filteredCheckpoints.length === 0 ? (
+                      <div className="py-8 text-center space-y-2.5 rounded-[10px] bg-[#111113] border border-[#2E2E32] px-4">
+                        <p className="text-xs font-medium text-[#F5F5F7]">
+                          {checkpoints.length === 0
+                            ? 'Belum ada pos checkpoint QR pada area ini.'
+                            : 'Tidak ada checkpoint untuk divisi yang dipilih.'}
+                        </p>
+                        {checkpoints.length === 0 && canManageCheckpoints && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCpFormState({ isOpen: true, mode: 'create', checkpoint: null })
+                            }
+                            className="min-h-[40px] px-4 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <span>+ Tambah Checkpoint di Area Ini</span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {filteredCheckpoints.map((cp) => {
+                          const catMeta = getCategoryMeta(cp.category);
+                          return (
+                            <div
+                              key={cp.id}
+                              className="rounded-[10px] bg-[#111113] border border-[#2E2E32] hover:border-[#D4A84B]/45 p-3.5 text-xs space-y-2 flex flex-col justify-between transition-[border-color,background-color] duration-150"
+                            >
+                              <div className="space-y-1.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="font-semibold text-[13px] text-[#F5F5F7] break-words">
+                                    {cp.name}
+                                  </span>
+                                  <span
+                                    className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${catMeta.badgeClass}`}
+                                  >
+                                    {catMeta.shortLabel}
+                                  </span>
+                                </div>
+                                {cp.locationDetail && (
+                                  <p className="text-[#A1A1A6]">{cp.locationDetail}</p>
+                                )}
+                                {cp.taskDescription && (
+                                  <p className="text-[11px] text-[#6B6B70] line-clamp-2">
+                                    {cp.taskDescription}
+                                  </p>
+                                )}
+                                <p className="font-mono text-[11px] text-[#A1A1A6] pt-0.5">
+                                  Kode QR:{' '}
+                                  <span className="text-[#D4A84B]">{cp.qrCodeToken}</span>
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 pt-2 border-t border-[#2E2E32]">
+                                <button
+                                  type="button"
+                                  onClick={() => setCpPrintTarget(cp)}
+                                  aria-label={`Cetak QR ${cp.name}`}
+                                  className="min-h-[34px] flex-1 px-2.5 rounded-lg bg-[#242428] hover:bg-[#2E2E32] border border-[#2E2E32] text-[11px] font-medium text-[#F5F5F7] inline-flex items-center justify-center gap-1 transition-colors"
+                                >
+                                  <Printer className="w-3 h-3" aria-hidden="true" />
+                                  <span>Cetak QR</span>
+                                </button>
+                                {canManageCheckpoints && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setCpFormState({
+                                          isOpen: true,
+                                          mode: 'edit',
+                                          checkpoint: cp,
+                                        })
+                                      }
+                                      aria-label={`Edit ${cp.name}`}
+                                      className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-[#242428] hover:bg-[#2E2E32] border border-[#2E2E32] text-[#D4A84B] transition-colors"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setCpDeleteTarget(cp)}
+                                      aria-label={`Hapus ${cp.name}`}
+                                      className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 border border-[#FF3B30]/25 text-[#FF3B30] transition-colors"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 ) : personnel.length === 0 ? (
                   <p className="py-6 text-center text-xs text-[#A1A1A6]">
                     Belum ada personil yang ditempatkan di area ini.
@@ -516,6 +707,50 @@ export const AdminAreaDetailPage: React.FC = () => {
           await loadDetail();
         }}
       />
+
+      {site && (
+        <>
+          <CheckpointFormModal
+            isOpen={cpFormState.isOpen}
+            mode={cpFormState.mode}
+            sites={[site]}
+            lockedSiteId={site.id}
+            initialCheckpoint={cpFormState.checkpoint}
+            onClose={() => setCpFormState({ isOpen: false, mode: 'create', checkpoint: null })}
+            onSuccess={async (saved, mode) => {
+              setToast(
+                mode === 'edit'
+                  ? `Checkpoint "${saved.name}" berhasil diperbarui.`
+                  : `Checkpoint "${saved.name}" (${saved.qrCodeToken}) berhasil ditambahkan ke ${site.name}.`,
+              );
+              await loadDetail();
+            }}
+          />
+
+          <DeleteCheckpointConfirmModal
+            target={cpDeleteTarget}
+            onClose={() => setCpDeleteTarget(null)}
+            onSuccess={async (deleted) => {
+              setToast(`Checkpoint "${deleted.name}" berhasil dinonaktifkan.`);
+              await loadDetail();
+            }}
+          />
+
+          <PrintCheckpointQrModal
+            isOpen={Boolean(cpPrintTarget)}
+            checkpoint={cpPrintTarget}
+            onClose={() => setCpPrintTarget(null)}
+          />
+
+          <BatchPrintCheckpointQrModal
+            isOpen={isBatchPrintOpen}
+            siteName={site.name}
+            categoryLabel={checkpointCategoryFilter || 'Semua Divisi'}
+            items={filteredCheckpoints}
+            onClose={() => setIsBatchPrintOpen(false)}
+          />
+        </>
+      )}
     </UnifiedShell>
   );
 };

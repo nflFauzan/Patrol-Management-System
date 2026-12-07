@@ -204,13 +204,59 @@ export interface Site {
   updatedAt: string;
 }
 
+export const CHECKPOINT_CATEGORIES = ['Security', 'Cleaning Service', 'Driver'] as const;
+
+export type CheckpointCategory = (typeof CHECKPOINT_CATEGORIES)[number];
+
+export interface CheckpointMasterItem {
+  id: string;
+  siteId: string;
+  siteName?: string;
+  qrCodeToken: string;
+  category: CheckpointCategory | string;
+  name: string;
+  locationDetail?: string | null;
+  taskDescription?: string | null;
+  assetType?: string | null;
+  latitude: number;
+  longitude: number;
+  allowedDistanceMeters: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCheckpointInput {
+  siteId: string;
+  category: CheckpointCategory;
+  name: string;
+  locationDetail?: string;
+  taskDescription?: string;
+  qrCodeToken?: string;
+  assetType?: string;
+  isActive?: boolean;
+}
+
+export interface UpdateCheckpointInput {
+  siteId?: string;
+  category?: CheckpointCategory;
+  name?: string;
+  locationDetail?: string;
+  taskDescription?: string;
+  assetType?: string;
+  isActive?: boolean;
+}
+
 export interface SiteDetailResponse {
   site: Site;
   checkpoints: Array<{
     id: string;
+    siteId?: string;
     name: string;
     category?: string;
     locationDetail?: string | null;
+    taskDescription?: string | null;
+    assetType?: string | null;
     qrCodeToken?: string;
     isActive?: boolean;
   }>;

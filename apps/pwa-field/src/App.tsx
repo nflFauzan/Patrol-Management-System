@@ -35,6 +35,9 @@ const AdminLeavePage = lazy(() =>
 const AdminLocationsPage = lazy(() =>
   import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminLocationsPage })),
 );
+const AdminCheckpointsPage = lazy(() =>
+  import('./pages/admin/AdminCheckpointsPage').then((m) => ({ default: m.AdminCheckpointsPage })),
+);
 const AdminAreaCreatePage = lazy(() =>
   import('./pages/admin/AdminAreaPages').then((m) => ({ default: m.AdminAreaCreatePage })),
 );
@@ -173,6 +176,22 @@ export default function App() {
                 element={
                   <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
                     <AdminLocationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi/checkpoint"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminCheckpointsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/lokasi/detail/:siteId"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminAreaDetailPage />
                   </ProtectedRoute>
                 }
               />

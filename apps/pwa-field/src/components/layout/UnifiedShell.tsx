@@ -8,6 +8,7 @@ import {
   CalendarOff,
   Wallet,
   MapPin,
+  QrCode,
   Users,
   Megaphone,
   Settings,
@@ -108,7 +109,10 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
     );
   }
 
-  const navGroups = [
+  const navGroups: Array<{
+    label: string;
+    items: Array<{ to: string; label: string; icon: React.ComponentType<any>; end?: boolean }>;
+  }> = [
     {
       label: 'OPERASIONAL',
       items: [
@@ -126,7 +130,8 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
     {
       label: 'DATA MASTER',
       items: [
-        { to: '/lokasi', label: 'Lokasi & Pos QR', icon: MapPin },
+        { to: '/lokasi', label: 'Lokasi & Area', icon: MapPin, end: true },
+        { to: '/lokasi/checkpoint', label: 'Checkpoint QR', icon: QrCode },
         { to: '/karyawan', label: 'Karyawan', icon: Users },
       ],
     },
@@ -153,12 +158,13 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.end}
                   onClick={onClickItem}
                   className={({ isActive }) =>
-                    `h-12 px-3 rounded-[10px] flex items-center gap-3 text-sm font-medium transition ${
+                    `h-12 px-3 rounded-[10px] flex items-center gap-3 text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#D4A84B]/10 text-[#D4A84B] border-l-[3px] border-[#D4A84B]'
-                        : 'text-[#A1A1A6] hover:bg-[#242428] hover:text-[#F5F5F7]'
+                        ? 'bg-[#D4A84B]/15 text-[#D4A84B] border border-[#D4A84B]/30'
+                        : 'text-[#A1A1A6] hover:bg-[#242428] hover:text-[#F5F5F7] border border-transparent'
                     }`
                   }
                 >

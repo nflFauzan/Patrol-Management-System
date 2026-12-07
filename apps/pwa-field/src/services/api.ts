@@ -1,5 +1,12 @@
 import axios from 'axios';
-import type { Site, SiteDetailResponse, SiteRoleOption } from '@patrol/types';
+import type {
+  CheckpointMasterItem,
+  CreateCheckpointInput,
+  Site,
+  SiteDetailResponse,
+  SiteRoleOption,
+  UpdateCheckpointInput,
+} from '@patrol/types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api/v1';
 
@@ -159,14 +166,38 @@ export const broadcastApi = {
     };
 
 export const checkpointsApi = {
-  getBySite: async (siteId: string, category?: string) => {
+  getAll: async (params?: {
+    siteId?: string;
+    category?: string;
+    search?: string;
+  }): Promise<CheckpointMasterItem[]> => {
+    const res = await apiClient.get('/checkpoints', { params });
+    return res.data;
+  },
+  getBySite: async (siteId: string, category?: string): Promise<CheckpointMasterItem[]> => {
     const res = await apiClient.get(`/checkpoints/site/${siteId}`, {
       params: { category },
     });
     return res.data;
   },
-  getByQrToken: async (qrToken: string) => {
-    const res = await apiClient.get(`/checkpoints/scan/${qrToken}`);
+  getById: async (id: string): Promise<CheckpointMasterItem> => {
+    const res = await apiClient.get(`/checkpoints/${id}`);
+    return res.data;
+  },
+  getByQrToken: async (qrToken: string): Promise<CheckpointMasterItem> => {
+    const res = await apiClient.get(`/checkpoints/scan/${encodeURIComponent(qrToken)}`);
+    return res.data;
+  },
+  create: async (payload: CreateCheckpointInput): Promise<CheckpointMasterItem> => {
+    const res = await apiClient.post('/checkpoints', payload);
+    return res.data;
+  },
+  update: async (id: string, payload: UpdateCheckpointInput): Promise<CheckpointMasterItem> => {
+    const res = await apiClient.patch(`/checkpoints/${id}`, payload);
+    return res.data;
+  },
+  remove: async (id: string): Promise<{ deleted: boolean; id: string }> => {
+    const res = await apiClient.delete(`/checkpoints/${id}`);
     return res.data;
   },
 };

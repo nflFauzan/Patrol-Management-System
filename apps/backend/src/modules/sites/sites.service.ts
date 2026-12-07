@@ -56,7 +56,7 @@ const DEFAULT_SITE_SHIFTS: SiteShift[] = [
 
 @Injectable()
 export class SitesService implements OnModuleInit {
-  constructor(private db: DatabaseService) {}
+  constructor(private db: DatabaseService) { }
 
   async onModuleInit() {
     try {
@@ -347,13 +347,16 @@ export class SitesService implements OnModuleInit {
         .query<any>(
           `SELECT
             id,
+            site_id AS "siteId",
             name,
             category,
             location_detail AS "locationDetail",
+            task_description AS "taskDescription",
+            COALESCE(asset_type, 'General Asset') AS "assetType",
             qr_code_token AS "qrCodeToken",
             is_active AS "isActive"
           FROM checkpoints
-          WHERE site_id = $1
+          WHERE site_id = $1 AND is_active = true
           ORDER BY name ASC`,
           [id],
         )

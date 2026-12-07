@@ -22,8 +22,8 @@ interface CheckpointItem {
   id: string;
   name: string;
   category: string;
-  locationDetail?: string;
-  taskDescription?: string;
+  locationDetail?: string | null;
+  taskDescription?: string | null;
   qrCodeToken?: string;
 }
 
