@@ -1,15 +1,15 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
 
 export class VerifyDeleteDto {
   @IsString()
-  @IsNotEmpty()
-  adminId!: string;
+  @IsOptional()
+  adminId?: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Target user wajib diisi.' })
   targetUserId!: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Password konfirmasi admin wajib diisi.' })
   passwordConfirm!: string;
 }

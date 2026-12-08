@@ -5,12 +5,12 @@ import { UnifiedShell } from '../../components/layout/UnifiedShell';
 import { AreaManagementPanel } from '../../components/admin/AreaManagementPanel';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient, checkpointsApi, sitesApi } from '../../services/api';
+import { AdminEmployeesListPage } from './AdminEmployeePages';
 import {
   CheckCircle2,
   AlertTriangle,
   MapPin,
   QrCode,
-  UserCheck,
   Send,
   Shield,
 } from 'lucide-react';
@@ -289,86 +289,7 @@ export const AdminLocationsPage: React.FC = () => {
   );
 };
 
-export const AdminEmployeesPage: React.FC = () => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [queue, setQueue] = useState<any[]>([]);
-  const [tab, setTab] = useState<'list' | 'approval'>('list');
-
-  const load = () => {
-    apiClient.get('/users').then((r) => setUsers(r.data || [])).catch(() => setUsers([]));
-    apiClient.get('/users/approval-queue').then((r) => setQueue(r.data || [])).catch(() => setQueue([]));
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const handleApprove = async (id: string) => {
-    await apiClient.post(`/users/${id}/approve`, {});
-    load();
-  };
-
-  return (
-    <UnifiedShell title="Data Karyawan">
-      <div className="space-y-4">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('list')}
-            className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold ${
-              tab === 'list' ? 'bg-[#D4A84B] text-[#0B0B0D]' : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6]'
-            }`}
-          >
-            Semua Karyawan ({users.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('approval')}
-            className={`min-h-[40px] px-4 rounded-[10px] text-xs font-semibold ${
-              tab === 'approval' ? 'bg-[#D4A84B] text-[#0B0B0D]' : 'bg-[#1A1A1D] border border-[#2E2E32] text-[#A1A1A6]'
-            }`}
-          >
-            Persetujuan Akun Baru ({queue.length})
-          </button>
-        </div>
-
-        {tab === 'list' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {users.map((u) => (
-              <div key={u.id} className="bg-[#1A1A1D] border border-[#2E2E32] rounded-[10px] p-4 text-xs space-y-1">
-                <p className="text-sm font-semibold text-[#F5F5F7]">{u.fullName}</p>
-                <p className="text-[#A1A1A6]">@{u.username} • {u.division} • {u.role}</p>
-                <p className="text-[#D4A84B]">{u.siteName || 'Belum ditempatkan'}</p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="bg-[#1A1A1D] border border-[#2E2E32] rounded-[10px] p-4 space-y-2">
-            {queue.length === 0 ? (
-              <p className="py-8 text-center text-xs text-[#6B6B70]">Tidak ada pendaftaran akun menunggu persetujuan.</p>
-            ) : (
-              queue.map((q) => (
-                <div key={q.id} className="p-3 rounded-[10px] bg-[#111113] border border-[#2E2E32] flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-medium text-[#F5F5F7]">{q.fullName}</p>
-                    <p className="text-[#A1A1A6]">@{q.username} • {q.requestedDivision || q.division}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleApprove(q.id)}
-                    className="px-3 py-1.5 rounded-lg bg-[#D4A84B] text-[#0B0B0D] font-semibold flex items-center gap-1"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" /> Setujui
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </div>
-    </UnifiedShell>
-  );
-};
+export const AdminEmployeesPage = AdminEmployeesListPage;
 
 export const AdminBroadcastPage: React.FC = () => {
   const [messages, setMessages] = useState<any[]>([]);

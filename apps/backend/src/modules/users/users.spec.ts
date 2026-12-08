@@ -1,5 +1,6 @@
 import { UsersService } from './users.service';
 import { DatabaseService } from '../../database/database.service';
+import { AuditService } from '../audit/audit.service';
 import { UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { UserRole, Division, SecurityRank } from '@patrol/types';
 import * as bcrypt from 'bcryptjs';
@@ -7,18 +8,23 @@ import * as bcrypt from 'bcryptjs';
 describe('UsersService (Data Induk Personil & Security Parity)', () => {
   let service: UsersService;
   let dbMock: Partial<DatabaseService>;
+  let auditMock: Partial<AuditService>;
 
   beforeEach(() => {
     dbMock = {
       queryOne: jest.fn(),
-      query: jest.fn(),
+      query: jest.fn().mockResolvedValue([]),
+    };
+    auditMock = {
+      recordImmutableLog: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new UsersService(dbMock as any);
+    service = new UsersService(dbMock as any, auditMock as any);
   });
 
   describe('TC-USR-01: Create Personnel with Payroll & Rank', () => {
     it('should create user with bcrypt hash and payroll settings', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-001' }]);
       (dbMock.queryOne as jest.Mock)
         // check username exists -> null
         .mockResolvedValueOnce(null)
@@ -204,6 +210,7 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
 
     it('should persist valid image Data URI on create and normalize it in response', async () => {
       const sampleDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-001' }]);
       (dbMock.queryOne as jest.Mock)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
@@ -226,15 +233,17 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
         role: UserRole.SECURITY_OFFICER,
         division: Division.SECURITY,
         securityRank: SecurityRank.KOMANDAN,
+        siteId: 'site-001',
         avatarUrl: sampleDataUri,
       });
 
       const insertCallArgs = (dbMock.queryOne as jest.Mock).mock.calls[1][1];
-      expect(insertCallArgs[14]).toBe(sampleDataUri);
+      expect(insertCallArgs).toContain(sampleDataUri);
       expect(result.avatarUrl).toBe(sampleDataUri);
     });
 
     it('should reject non-image MIME Data URI and store null for photo_key', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-001' }]);
       (dbMock.queryOne as jest.Mock)
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
@@ -253,18 +262,27 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
         fullName: 'Bad Photo',
         role: UserRole.CLEANER,
         division: Division.CLEANING,
+        siteId: 'site-001',
         avatarUrl: 'data:text/plain;base64,SGVsbG8=',
       });
 
       const insertCallArgs = (dbMock.queryOne as jest.Mock).mock.calls[1][1];
-      expect(insertCallArgs[14]).toBeNull();
+      expect(insertCallArgs).not.toContain('data:text/plain;base64,SGVsbG8=');
       expect(result.avatarUrl).toBeNull();
     });
 
     it('should update all personnel fields, photo, status, and hashed password consistently', async () => {
       const updatedPhoto = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-002' }]);
       (dbMock.queryOne as jest.Mock)
-        .mockResolvedValueOnce({ id: 'usr-edit-001' }) // existing check
+        .mockResolvedValueOnce({
+          id: 'usr-edit-001',
+          username: 'petugas_edit',
+          full_name: 'Nama Lama',
+          role: UserRole.SECURITY_OFFICER,
+          division: Division.SECURITY,
+          is_active: true,
+        }) // existing check
         .mockResolvedValueOnce({
           id: 'usr-edit-001',
           username: 'petugas_edit',
@@ -285,7 +303,6 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
-      (dbMock.query as jest.Mock).mockResolvedValue([]);
 
       const result = await service.update('usr-edit-001', {
         fullName: 'Nama Baru',
@@ -322,6 +339,177 @@ describe('UsersService (Data Induk Personil & Security Parity)', () => {
       const hashedInParams = updateParams.find((p) => typeof p === 'string' && p.startsWith('$2'));
       expect(hashedInParams).toBeDefined();
       expect(await bcrypt.compare('newPassword123', hashedInParams)).toBe(true);
+    });
+  });
+
+  describe('TC-USR-04: Hardening Multi-Site, Conditional Rank, SuperAdmin Guard & Audit Trail', () => {
+    it('should throw BadRequestException when non-ADMIN_SUPER user is created without siteId or multiSiteIds', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce(null);
+
+      await expect(
+        service.create({
+          username: 'no_site_officer',
+          password: 'password123',
+          fullName: 'Petugas Tanpa Area',
+          role: UserRole.SECURITY_OFFICER,
+          division: Division.SECURITY,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException when any siteId in multiSiteIds does not exist in sites table', async () => {
+      (dbMock.queryOne as jest.Mock).mockResolvedValueOnce(null);
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-1' }]); // site-missing is not returned
+
+      await expect(
+        service.create({
+          username: 'bad_site_user',
+          password: 'password123',
+          fullName: 'Bad Site User',
+          role: UserRole.DRIVER,
+          division: Division.DRIVER,
+          multiSiteIds: ['site-1', 'site-missing'],
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should force securityRank to null when division is CLEANING, DRIVER, or STAFF', async () => {
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([{ id: 'site-1' }]);
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'usr-clean-001',
+          username: 'cleaner_01',
+          full_name: 'Petugas Kebersihan',
+          role: UserRole.CLEANER,
+          division: Division.CLEANING,
+          security_rank: null,
+          is_active: true,
+        });
+
+      const result = await service.create(
+        {
+          username: 'cleaner_01',
+          password: 'password123',
+          fullName: 'Petugas Kebersihan',
+          role: UserRole.CLEANER,
+          division: Division.CLEANING,
+          securityRank: SecurityRank.CHIEF,
+          multiSiteIds: ['site-1'],
+        },
+        { id: 'admin-001', ip: '127.0.0.1' },
+      );
+
+      expect(result.securityRank).toBeNull();
+      expect(auditMock.recordImmutableLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: 'admin-001',
+          action: 'USER_CREATED',
+          entity: 'users',
+          entityId: 'usr-clean-001',
+          ipAddress: '127.0.0.1',
+        }),
+      );
+    });
+
+    it('should sync user_site_assignments when only multiSiteIds is provided on update', async () => {
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 'usr-multi-edit',
+          username: 'ops_user',
+          role: UserRole.OPS_MANAGER,
+          division: Division.STAFF,
+          is_active: true,
+        })
+        .mockResolvedValueOnce({
+          id: 'usr-multi-edit',
+          username: 'ops_user',
+          role: UserRole.OPS_MANAGER,
+          division: Division.STAFF,
+          is_active: true,
+        });
+      (dbMock.query as jest.Mock).mockResolvedValueOnce([
+        { id: 'site-a' },
+        { id: 'site-b' },
+      ]);
+
+      await service.update(
+        'usr-multi-edit',
+        { multiSiteIds: ['site-a', 'site-b'] },
+        { id: 'admin-001' },
+      );
+
+      expect(dbMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM user_site_assignments'),
+        ['usr-multi-edit'],
+      );
+      expect(dbMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO user_site_assignments'),
+        ['usr-multi-edit', 'site-a'],
+      );
+      expect(dbMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('INSERT INTO user_site_assignments'),
+        ['usr-multi-edit', 'site-b'],
+      );
+      expect(auditMock.recordImmutableLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: 'admin-001',
+          entity: 'users',
+          entityId: 'usr-multi-edit',
+        }),
+      );
+    });
+
+    it('should prevent deactivating the last active ADMIN_SUPER user', async () => {
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 'super-1',
+          username: 'superadmin',
+          role: UserRole.ADMIN_SUPER,
+          division: Division.STAFF,
+          is_active: true,
+        })
+        .mockResolvedValueOnce({ count: '1' });
+
+      await expect(
+        service.update('super-1', { isActive: false }, { id: 'super-1' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should record USER_DELETED audit log on verifyAndDeleteUser', async () => {
+      const adminPasswordHash = await bcrypt.hash('adminSecret123', 10);
+      (dbMock.queryOne as jest.Mock)
+        .mockResolvedValueOnce({
+          id: 'admin-001',
+          username: 'superadmin',
+          password_hash: adminPasswordHash,
+          role: UserRole.ADMIN_SUPER,
+        })
+        .mockResolvedValueOnce({
+          id: 'usr-del-1',
+          username: 'deleted_user',
+          full_name: 'Deleted User',
+          role: UserRole.SECURITY_OFFICER,
+        });
+
+      await service.verifyAndDeleteUser(
+        {
+          adminId: 'admin-001',
+          targetUserId: 'usr-del-1',
+          passwordConfirm: 'adminSecret123',
+        },
+        { id: 'admin-001', ip: '10.0.0.2' },
+      );
+
+      expect(auditMock.recordImmutableLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: 'admin-001',
+          action: 'USER_DELETED',
+          entity: 'users',
+          entityId: 'usr-del-1',
+          ipAddress: '10.0.0.2',
+        }),
+      );
     });
   });
 });

@@ -11,6 +11,7 @@ export enum UserRole {
   ADMIN_AREA = 'ADMIN_AREA',
   OPS_MANAGER = 'OPS_MANAGER',
   SITE_SUPERVISOR = 'SITE_SUPERVISOR',
+  HRD_PAYROLL = 'HRD_PAYROLL',
   SECURITY_OFFICER = 'SECURITY_OFFICER',
   CLEANER = 'CLEANER',
   DRIVER = 'DRIVER',
@@ -123,6 +124,7 @@ export interface User {
   siteId?: string | null;
   siteName?: string | null;
   multiSiteIds?: string[];
+  siteNames?: string[];
   workingHoursPerDay?: number;
   // Payroll & financial attributes
   gajiPokok?: number;
@@ -136,6 +138,8 @@ export interface User {
   approvedBy?: string | null;
   approvedAt?: string | null;
   rejectionReason?: string | null;
+  privacyConsentAt?: string | null;
+  privacyPolicyVersion?: string | null;
   permissions?: string[];
   requestedRole?: string | null;
   requestedDivision?: string | null;

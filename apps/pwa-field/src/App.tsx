@@ -47,8 +47,17 @@ const AdminAreaDetailPage = lazy(() =>
 const AdminAreaEditPage = lazy(() =>
   import('./pages/admin/AdminAreaPages').then((m) => ({ default: m.AdminAreaEditPage })),
 );
-const AdminEmployeesPage = lazy(() =>
-  import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminEmployeesPage })),
+const AdminEmployeesListPage = lazy(() =>
+  import('./pages/admin/AdminEmployeePages').then((m) => ({ default: m.AdminEmployeesListPage })),
+);
+const AdminEmployeeCreatePage = lazy(() =>
+  import('./pages/admin/AdminEmployeePages').then((m) => ({ default: m.AdminEmployeeCreatePage })),
+);
+const AdminEmployeeEditPage = lazy(() =>
+  import('./pages/admin/AdminEmployeePages').then((m) => ({ default: m.AdminEmployeeEditPage })),
+);
+const AdminEmployeeDetailPage = lazy(() =>
+  import('./pages/admin/AdminEmployeePages').then((m) => ({ default: m.AdminEmployeeDetailPage })),
 );
 const AdminBroadcastPage = lazy(() =>
   import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminBroadcastPage })),
@@ -98,6 +107,7 @@ const RoleSosRouter: React.FC = () => {
 
 const ADMIN_ROLE_LIST = Array.from(ADMIN_ROLES);
 const SITE_MANAGER_ROLES = ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SUPER_ADMIN'];
+const EMPLOYEE_MANAGER_ROLES = ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'HRD_PAYROLL', 'SUPER_ADMIN'];
 
 export default function App() {
   return (
@@ -223,7 +233,31 @@ export default function App() {
                 path="/karyawan"
                 element={
                   <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
-                    <AdminEmployeesPage />
+                    <AdminEmployeesListPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/karyawan/new"
+                element={
+                  <ProtectedRoute allowedRoles={EMPLOYEE_MANAGER_ROLES}>
+                    <AdminEmployeeCreatePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/karyawan/edit/:id"
+                element={
+                  <ProtectedRoute allowedRoles={EMPLOYEE_MANAGER_ROLES}>
+                    <AdminEmployeeEditPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/karyawan/:id"
+                element={
+                  <ProtectedRoute allowedRoles={ADMIN_ROLE_LIST}>
+                    <AdminEmployeeDetailPage />
                   </ProtectedRoute>
                 }
               />

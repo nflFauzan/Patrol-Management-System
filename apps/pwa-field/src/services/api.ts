@@ -1,11 +1,15 @@
 import axios from 'axios';
 import type {
+  ApproveUserDto,
   CheckpointMasterItem,
   CreateCheckpointInput,
+  RejectUserDto,
+  RoleDefinition,
   Site,
   SiteDetailResponse,
   SiteRoleOption,
   UpdateCheckpointInput,
+  User,
 } from '@patrol/types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '/api/v1';
@@ -369,6 +373,49 @@ export const staffApi = {
 export const reportsApi = {
   getHrisAttendanceRecap: async (params?: { startDate?: string; endDate?: string; siteId?: string; division?: string }) => {
     const res = await apiClient.get('/reports/hris-attendance', { params });
+    return res.data;
+  },
+};
+
+export const usersApi = {
+  getAll: async (params?: { siteId?: string; division?: string; search?: string }): Promise<User[]> => {
+    const res = await apiClient.get('/users', { params });
+    return res.data;
+  },
+  getById: async (id: string): Promise<User> => {
+    const res = await apiClient.get(`/users/${id}`);
+    return res.data;
+  },
+  create: async (payload: Record<string, any>): Promise<User> => {
+    const res = await apiClient.post('/users', payload);
+    return res.data;
+  },
+  update: async (id: string, payload: Record<string, any>): Promise<User> => {
+    const res = await apiClient.put(`/users/${id}`, payload);
+    return res.data;
+  },
+  verifyDelete: async (payload: { targetUserId: string; passwordConfirm: string }): Promise<{ success: boolean; message: string }> => {
+    const res = await apiClient.post('/users/verify-delete', payload);
+    return res.data;
+  },
+  getApprovalQueue: async (): Promise<User[]> => {
+    const res = await apiClient.get('/users/approval-queue');
+    return res.data;
+  },
+  approve: async (id: string, payload: ApproveUserDto): Promise<User> => {
+    const res = await apiClient.post(`/users/${id}/approve`, payload);
+    return res.data;
+  },
+  reject: async (id: string, payload: RejectUserDto): Promise<any> => {
+    const res = await apiClient.post(`/users/${id}/reject`, payload);
+    return res.data;
+  },
+  getRoles: async (): Promise<RoleDefinition[]> => {
+    const res = await apiClient.get('/users/rbac/roles');
+    return res.data;
+  },
+  getIdCardBatch: async (params?: { siteId?: string; division?: string; securityRank?: string }): Promise<any[]> => {
+    const res = await apiClient.get('/users/id-card-batch', { params });
     return res.data;
   },
 };
