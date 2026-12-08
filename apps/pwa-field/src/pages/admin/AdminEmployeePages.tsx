@@ -220,9 +220,9 @@ export const AdminEmployeesListPage: React.FC = () => {
         <div className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-lg sm:text-xl font-bold text-[#F5F5F7] tracking-tight">
+              <h2 className="text-lg sm:text-xl font-bold text-[#F5F5F7] tracking-tight">
                 Data Induk Karyawan
-              </h1>
+              </h2>
               <div className="inline-flex items-center gap-2 text-xs tabular-nums">
                 <span className="px-2.5 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[#34C759] font-semibold">
                   {counts.active} Aktif
@@ -262,39 +262,39 @@ export const AdminEmployeesListPage: React.FC = () => {
         </div>
 
         {/* Segmented Tab Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
             role="tablist"
             aria-label="Mode Tampilan Data Karyawan"
-            className="inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
+            className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'list'}
               onClick={() => switchTab('list')}
-              className={`min-h-[40px] px-4 rounded-[9px] text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+              className={`min-h-[40px] px-3 sm:px-4 rounded-[9px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                 tab === 'list'
                   ? 'bg-[#D4A84B] text-[#0B0B0D]'
                   : 'text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428]'
               }`}
             >
-              <Users className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="tabular-nums">Semua Karyawan ({employees.length})</span>
+              <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Karyawan ({employees.length})</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'approval'}
               onClick={() => switchTab('approval')}
-              className={`min-h-[40px] px-4 rounded-[9px] text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+              className={`min-h-[40px] px-3 sm:px-4 rounded-[9px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
                 tab === 'approval'
                   ? 'bg-[#D4A84B] text-[#0B0B0D]'
                   : 'text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428]'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Persetujuan Akun Baru</span>
+              <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Persetujuan</span>
               <span
                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${
                   tab === 'approval'
@@ -954,7 +954,7 @@ export const AdminEmployeeDetailPage: React.FC = () => {
 
   return (
     <UnifiedShell title="Detail Karyawan">
-      <div className="max-w-6xl mx-auto space-y-5 animate-surface-enter">
+      <div className="max-w-6xl mx-auto pb-8 space-y-5 animate-surface-enter">
         {toast && (
           <div
             role="status"
@@ -1067,9 +1067,9 @@ export const AdminEmployeeDetailPage: React.FC = () => {
                 />
                 <div className="flex-1 min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-xl font-bold text-[#F5F5F7] tracking-tight">
+                    <h2 className="text-xl font-bold text-[#F5F5F7] tracking-tight">
                       {employee.fullName}
-                    </h1>
+                    </h2>
                     <span
                       className={`px-2.5 py-0.5 rounded-md border text-[11px] font-semibold ${
                         employee.isActive !== false

@@ -415,11 +415,11 @@ export const EmployeeFormView: React.FC<EmployeeFormViewProps> = ({
             <span className="hidden sm:inline">Kembali</span>
           </button>
           <div>
-            <h1 className="text-lg sm:text-xl font-bold text-[#F5F5F7] tracking-tight">
+            <h2 className="text-lg sm:text-xl font-bold text-[#F5F5F7] tracking-tight">
               {mode === 'create'
                 ? 'Tambah Karyawan Baru'
                 : `Edit Profil: ${initialUser?.fullName || ''}`}
-            </h1>
+            </h2>
             <p className="text-xs text-[#A1A1A6] mt-0.5">
               {mode === 'create'
                 ? 'Daftarkan akun, divisi, penempatan multi-area, dan konfigurasi operasional karyawan.'
@@ -751,6 +751,7 @@ export const EmployeeFormView: React.FC<EmployeeFormViewProps> = ({
                         <button
                           key={site.id}
                           type="button"
+                          data-site-id={site.id}
                           aria-pressed={checked}
                           onClick={() => handleToggleSite(site.id)}
                           className={`min-h-[48px] text-left px-3.5 py-2.5 rounded-[10px] border flex items-center justify-between gap-2 transition-colors ${

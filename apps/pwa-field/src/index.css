@@ -117,8 +117,8 @@ textarea:focus-visible {
 
 @keyframes rowEnter {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.94;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
