@@ -21,8 +21,8 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
-  ShieldCheck,
   Trash2,
+  User as UserIcon,
   UserCheck,
   UserPlus,
   Users,
@@ -1118,127 +1118,254 @@ export const AdminEmployeeDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Asymmetric 12-Col Detail Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Left 7 cols: Penempatan Area + UU PDP & Operasional */}
-              <div className="lg:col-span-7 space-y-5">
-                <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#2E2E32] pb-3">
-                    <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-                      <span>Penempatan Area Tugas ({assignedSites.length})</span>
-                    </h2>
-                    <span className="text-xs text-[#A1A1A6] inline-flex items-center gap-1.5 tabular-nums">
-                      <Clock className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
-                      {employee.workingHoursPerDay || 8} Jam / Hari
-                    </span>
-                  </div>
-
-                  {assignedSites.length === 0 ? (
-                    <p className="text-xs text-[#A1A1A6] py-3">
-                      Belum ada area penugasan khusus (akses global atau belum ditempatkan).
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {assignedSites.map((s) => (
-                        <Link
-                          key={s.id}
-                          to={`/lokasi/detail/${s.id}`}
-                          className="rounded-[10px] border border-[#2E2E32] bg-[#111113] hover:border-[#D4A84B]/50 p-3.5 flex items-start justify-between gap-2 transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[#F5F5F7] truncate">
-                              {s.name}
-                            </p>
-                            <p className="text-[11px] text-[#6B6B70] truncate mt-0.5">
-                              {s.address}
-                            </p>
-                          </div>
-                          {s.isPrimary && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#D4A84B]/15 border border-[#D4A84B]/35 text-[10px] font-semibold text-[#D4A84B] shrink-0">
-                              Utama
-                            </span>
-                          )}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-3">
-                  <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2 border-b border-[#2E2E32] pb-3">
-                    <ShieldCheck className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-                    <span>Kepatuhan Akun &amp; UU PDP No. 27/2022</span>
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
-                      <span className="text-[11px] text-[#6B6B70] block">Status Persetujuan Akun</span>
-                      <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
-                        {employee.isApproved === false ? 'Menunggu Persetujuan' : 'Disetujui & Terverifikasi'}
-                      </span>
-                    </div>
-                    <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
-                      <span className="text-[11px] text-[#6B6B70] block">Persetujuan Kebijakan Privasi</span>
-                      <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
-                        {employee.privacyConsentAt
-                          ? `Disetujui (${employee.privacyPolicyVersion || 'v1'})`
-                          : 'Belum tercatat di log login'}
-                      </span>
-                    </div>
-                  </div>
-                </section>
-              </div>
-
-              {/* Right 5 cols: Konfigurasi Gaji (HANYA untuk ADMIN_SUPER & HRD_PAYROLL) */}
-              <div className="lg:col-span-5">
-                {showPayroll ? (
-                  <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
-                    <div className="flex items-center justify-between border-b border-[#2E2E32] pb-3">
-                      <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2">
-                        <Banknote className="w-4 h-4 text-[#34C759]" aria-hidden="true" />
-                        <span>Komponen Gaji &amp; Potongan</span>
+            {/* Read-Only Profile Sections (Aligned 1:1 with Edit Page) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {showPayroll ? (
+                <>
+                  <div className="lg:col-span-7 space-y-5">
+                    <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
+                      <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2 border-b border-[#2E2E32] pb-3">
+                        <UserIcon className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
+                        <span>1. Informasi Akun &amp; Kontak</span>
                       </h2>
-                      <span className="text-[11px] text-[#A1A1A6]">Data Sensitif</span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      {[
-                        { label: 'Gaji Pokok', value: employee.gajiPokok, tone: 'text-[#F5F5F7]' },
-                        { label: 'Tunjangan Tetap', value: employee.tunjangan, tone: 'text-[#F5F5F7]' },
-                        { label: 'Rate Lembur / Jam', value: employee.lemburPerJam, tone: 'text-[#D4A84B]' },
-                        { label: 'Potongan BPJS', value: employee.potonganBpjs, tone: 'text-[#FF3B30]' },
-                        { label: 'Potongan Alpa / Hari', value: employee.potonganAlpa, tone: 'text-[#FF3B30]' },
-                        {
-                          label: 'Potongan Lupa Absen',
-                          value: employee.potonganLupaAbsen,
-                          tone: 'text-[#FF3B30]',
-                        },
-                      ].map((item) => (
-                        <div
-                          key={item.label}
-                          className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3"
-                        >
-                          <span className="text-[11px] text-[#6B6B70] block">{item.label}</span>
-                          <span className={`text-sm font-bold tabular-nums mt-0.5 block ${item.tone}`}>
-                            {formatCurrencyId(item.value)}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Nama Lengkap</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {employee.fullName}
                           </span>
                         </div>
-                      ))}
-                    </div>
-                  </section>
-                ) : (
-                  <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-[#A1A1A6]">
-                      <Building2 className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-                      <span>Ringkasan Operasional</span>
-                    </div>
-                    <p className="text-xs text-[#6B6B70] leading-relaxed">
-                      Informasi nominal gaji dan potongan bersifat rahasia dan hanya dapat diakses
-                      oleh peran HRD Payroll atau Super Admin.
-                    </p>
-                  </section>
-                )}
-              </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Username Login</span>
+                          <span className="font-mono font-semibold text-[#F5F5F7] mt-0.5 block">
+                            @{employee.username}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Email</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block truncate">
+                            {employee.email || 'Belum diisi'}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">No. WhatsApp / HP</span>
+                          <span className="font-semibold text-[#F5F5F7] tabular-nums mt-0.5 block">
+                            {employee.phone || 'Belum diisi'}
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-[#2E2E32] pb-3">
+                        <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
+                          <span>2. Divisi &amp; Penempatan Area ({assignedSites.length})</span>
+                        </h2>
+                        <span className="text-xs text-[#A1A1A6] inline-flex items-center gap-1.5 tabular-nums">
+                          <Clock className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
+                          {employee.workingHoursPerDay || 8} Jam / Hari
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Divisi</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {getDivisionMeta(employee.division).label}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Role Akses</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {getRoleLabel(employee.role)}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Pangkat</span>
+                          <span className="font-semibold text-[#D4A84B] mt-0.5 block">
+                            {employee.division === 'SECURITY' && employee.securityRank
+                              ? getSecurityRankLabel(employee.securityRank)
+                              : 'Tidak berlaku'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {assignedSites.length === 0 ? (
+                        <p className="text-xs text-[#A1A1A6] py-2">
+                          Belum ada area penugasan khusus (akses global atau belum ditempatkan).
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {assignedSites.map((s) => (
+                            <Link
+                              key={s.id}
+                              to={`/lokasi/detail/${s.id}`}
+                              className="rounded-[10px] border border-[#2E2E32] bg-[#111113] hover:border-[#D4A84B]/50 p-3.5 flex items-start justify-between gap-2 transition-colors"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#F5F5F7] truncate">
+                                  {s.name}
+                                </p>
+                                <p className="text-[11px] text-[#6B6B70] truncate mt-0.5">
+                                  {s.address}
+                                </p>
+                              </div>
+                              {s.isPrimary && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#D4A84B]/15 border border-[#D4A84B]/35 text-[10px] font-semibold text-[#D4A84B] shrink-0">
+                                  Utama
+                                </span>
+                              )}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+
+                  <div className="lg:col-span-5">
+                    <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-[#2E2E32] pb-3">
+                        <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2">
+                          <Banknote className="w-4 h-4 text-[#34C759]" aria-hidden="true" />
+                          <span>3. Komponen Gaji &amp; Potongan</span>
+                        </h2>
+                        <span className="text-[11px] text-[#A1A1A6]">Data Sensitif</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        {[
+                          { label: 'Gaji Pokok', value: employee.gajiPokok, tone: 'text-[#F5F5F7]' },
+                          { label: 'Tunjangan Tetap', value: employee.tunjangan, tone: 'text-[#F5F5F7]' },
+                          { label: 'Rate Lembur / Jam', value: employee.lemburPerJam, tone: 'text-[#D4A84B]' },
+                          { label: 'Potongan BPJS', value: employee.potonganBpjs, tone: 'text-[#FF3B30]' },
+                          { label: 'Potongan Alpa / Hari', value: employee.potonganAlpa, tone: 'text-[#FF3B30]' },
+                          {
+                            label: 'Potongan Lupa Absen',
+                            value: employee.potonganLupaAbsen,
+                            tone: 'text-[#FF3B30]',
+                          },
+                        ].map((item) => (
+                          <div
+                            key={item.label}
+                            className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3"
+                          >
+                            <span className="text-[11px] text-[#6B6B70] block">{item.label}</span>
+                            <span className={`text-sm font-bold tabular-nums mt-0.5 block ${item.tone}`}>
+                              {formatCurrencyId(item.value)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="lg:col-span-5">
+                    <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
+                      <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2 border-b border-[#2E2E32] pb-3">
+                        <UserIcon className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
+                        <span>1. Informasi Akun &amp; Kontak</span>
+                      </h2>
+                      <div className="space-y-3 text-xs">
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Nama Lengkap</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {employee.fullName}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Username Login</span>
+                          <span className="font-mono font-semibold text-[#F5F5F7] mt-0.5 block">
+                            @{employee.username}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Email</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block truncate">
+                            {employee.email || 'Belum diisi'}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">No. WhatsApp / HP</span>
+                          <span className="font-semibold text-[#F5F5F7] tabular-nums mt-0.5 block">
+                            {employee.phone || 'Belum diisi'}
+                          </span>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    <section className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-[#2E2E32] pb-3">
+                        <h2 className="text-sm font-semibold text-[#F5F5F7] flex items-center gap-2">
+                          <Building2 className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
+                          <span>2. Divisi &amp; Penempatan Area ({assignedSites.length})</span>
+                        </h2>
+                        <span className="text-xs text-[#A1A1A6] inline-flex items-center gap-1.5 tabular-nums">
+                          <Clock className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
+                          {employee.workingHoursPerDay || 8} Jam / Hari
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Divisi</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {getDivisionMeta(employee.division).label}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Role Akses</span>
+                          <span className="font-semibold text-[#F5F5F7] mt-0.5 block">
+                            {getRoleLabel(employee.role)}
+                          </span>
+                        </div>
+                        <div className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3">
+                          <span className="text-[11px] text-[#6B6B70] block">Pangkat</span>
+                          <span className="font-semibold text-[#D4A84B] mt-0.5 block">
+                            {employee.division === 'SECURITY' && employee.securityRank
+                              ? getSecurityRankLabel(employee.securityRank)
+                              : 'Tidak berlaku'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {assignedSites.length === 0 ? (
+                        <p className="text-xs text-[#A1A1A6] py-2">
+                          Belum ada area penugasan khusus (akses global atau belum ditempatkan).
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {assignedSites.map((s) => (
+                            <Link
+                              key={s.id}
+                              to={`/lokasi/detail/${s.id}`}
+                              className="rounded-[10px] border border-[#2E2E32] bg-[#111113] hover:border-[#D4A84B]/50 p-3.5 flex items-start justify-between gap-2 transition-colors"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#F5F5F7] truncate">
+                                  {s.name}
+                                </p>
+                                <p className="text-[11px] text-[#6B6B70] truncate mt-0.5">
+                                  {s.address}
+                                </p>
+                              </div>
+                              {s.isPrimary && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#D4A84B]/15 border border-[#D4A84B]/35 text-[10px] font-semibold text-[#D4A84B] shrink-0">
+                                  Utama
+                                </span>
+                              )}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                </>
+              )}
             </div>
           </>
         )}
