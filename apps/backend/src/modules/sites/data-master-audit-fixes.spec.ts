@@ -118,6 +118,8 @@ describe('Data Master Audit Remediation — Backend Unit Tests', () => {
           attendance_count: '3',
           patrol_count: '0',
           sos_count: '0',
+          cleaning_count: '0',
+          driver_count: '0',
         });
 
       const service = new SitesService(db as any);
@@ -144,6 +146,8 @@ describe('Data Master Audit Remediation — Backend Unit Tests', () => {
           attendance_count: '0',
           patrol_count: '0',
           sos_count: '0',
+          cleaning_count: '0',
+          driver_count: '0',
         });
 
       const service = new SitesService(db as any);

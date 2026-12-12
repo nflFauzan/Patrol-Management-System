@@ -599,22 +599,28 @@ export class SitesService implements OnModuleInit {
         attendance_count: string;
         patrol_count: string;
         sos_count: string;
+        cleaning_count: string;
+        driver_count: string;
       }>(
         `SELECT
           (SELECT COUNT(*) FROM attendances WHERE site_id = $1) AS attendance_count,
           (SELECT COUNT(*) FROM patrol_logs WHERE site_id = $1) AS patrol_count,
-          (SELECT COUNT(*) FROM sos_alerts WHERE site_id = $1) AS sos_count`,
+          (SELECT COUNT(*) FROM emergency_alerts WHERE site_id = $1) AS sos_count,
+          (SELECT COUNT(*) FROM cleaning_checklists WHERE site_id = $1) AS cleaning_count,
+          (SELECT COUNT(*) FROM driver_trip_logs WHERE site_id = $1) AS driver_count`,
         [existing.id],
       );
 
       const totalUsage =
         parseInt(usage?.attendance_count || '0', 10) +
         parseInt(usage?.patrol_count || '0', 10) +
-        parseInt(usage?.sos_count || '0', 10);
+        parseInt(usage?.sos_count || '0', 10) +
+        parseInt(usage?.cleaning_count || '0', 10) +
+        parseInt(usage?.driver_count || '0', 10);
 
       if (totalUsage > 0) {
         throw new BadRequestException(
-          'Area tidak dapat dihapus permanen karena sudah memiliki riwayat absensi, patroli, atau SOS. Gunakan opsi Nonaktifkan agar rekam jejak tetap terjaga.',
+          'Area tidak dapat dihapus permanen karena sudah memiliki riwayat absensi, patroli, sanitasi, logistik, atau SOS. Gunakan opsi Nonaktifkan agar rekam jejak tetap terjaga.',
         );
       }
 
