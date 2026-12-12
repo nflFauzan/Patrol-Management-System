@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { PostgresExceptionFilter } from './common/filters/postgres-exception.filter';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
@@ -33,6 +34,9 @@ async function bootstrap() {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
+
+  // Global PostgreSQL & HTTP exception filter (converts 22P02 UUID errors to 400)
+  app.useGlobalFilters(new PostgresExceptionFilter());
 
   // Strict CORS configuration (no blind origin reflection in production)
   const allowedOrigins = process.env.CORS_ORIGIN

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Clock,
@@ -21,6 +21,8 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
+import { getRoleLabel } from '../admin/employees/employeeConstants';
 
 export const ADMIN_ROLES = new Set([
   'ADMIN_SUPER',
@@ -43,7 +45,9 @@ interface UnifiedShellProps {
 export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const drawerRef = useDialogAccessibility(mobileMenuOpen, () => setMobileMenuOpen(false));
 
   const isManager = isAdminOrSupervisorRole(user?.role);
 
@@ -111,7 +115,13 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
 
   const navGroups: Array<{
     label: string;
-    items: Array<{ to: string; label: string; icon: React.ComponentType<any>; end?: boolean }>;
+    items: Array<{
+      to: string;
+      label: string;
+      icon: React.ComponentType<any>;
+      end?: boolean;
+      matchPath?: (pathname: string) => boolean;
+    }>;
   }> = [
     {
       label: 'OPERASIONAL',
@@ -130,7 +140,14 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
     {
       label: 'DATA MASTER',
       items: [
-        { to: '/lokasi', label: 'Lokasi & Area', icon: MapPin, end: true },
+        {
+          to: '/lokasi',
+          label: 'Lokasi & Area',
+          icon: MapPin,
+          end: true,
+          matchPath: (p) =>
+            p === '/lokasi' || p.startsWith('/lokasi/detail/') || p.startsWith('/lokasi/area/'),
+        },
         { to: '/lokasi/checkpoint', label: 'Checkpoint QR', icon: QrCode },
         { to: '/karyawan', label: 'Karyawan', icon: Users },
       ],
@@ -145,7 +162,10 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
   ];
 
   const renderSidebarLinks = (onClickItem?: () => void) => (
-    <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+    <nav
+      aria-label="Navigasi Utama Command Center"
+      className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+    >
       {navGroups.map((group) => (
         <div key={group.label}>
           <p className="px-3 mb-2 text-[11px] font-medium uppercase tracking-wider text-[#6B6B70]">
@@ -154,6 +174,25 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
           <div className="space-y-1">
             {group.items.map((item) => {
               const Icon = item.icon;
+              if (item.matchPath) {
+                const active = item.matchPath(location.pathname);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={onClickItem}
+                    aria-current={active ? 'page' : undefined}
+                    className={`h-12 px-3 rounded-[10px] flex items-center gap-3 text-sm font-medium transition-colors ${
+                      active
+                        ? 'bg-[#D4A84B]/15 text-[#D4A84B] border border-[#D4A84B]/30'
+                        : 'text-[#A1A1A6] hover:bg-[#242428] hover:text-[#F5F5F7] border border-transparent'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              }
               return (
                 <NavLink
                   key={item.to}
@@ -168,7 +207,7 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
                     }`
                   }
                 >
-                  <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+                  <Icon className="w-5 h-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               );
@@ -176,7 +215,7 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
           </div>
         </div>
       ))}
-    </div>
+    </nav>
   );
 
   return (
@@ -196,7 +235,7 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
         <div className="p-3 border-t border-[#2E2E32] flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#F5F5F7] truncate">{user?.fullName || user?.username}</p>
-            <p className="text-[11px] text-[#A1A1A6] truncate">{user?.role}</p>
+            <p className="text-[11px] text-[#A1A1A6] truncate">{getRoleLabel(user?.role)}</p>
           </div>
           <button
             type="button"
@@ -211,16 +250,26 @@ export const UnifiedShell: React.FC<UnifiedShellProps> = ({ title, children }) =
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu Command Center"
+          className="fixed inset-0 z-50 lg:hidden flex"
+        >
           <div className="fixed inset-0 bg-black/70" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative w-72 max-w-[85vw] bg-[#1A1A1D] border-r border-[#2E2E32] flex flex-col h-full">
+          <div
+            ref={drawerRef}
+            tabIndex={-1}
+            className="relative w-72 max-w-[85vw] bg-[#1A1A1D] border-r border-[#2E2E32] flex flex-col h-full focus:outline-none"
+          >
             <div className="h-[60px] px-4 border-b border-[#2E2E32] flex items-center justify-between">
               <span className="text-sm font-semibold text-[#D4A84B]">Menu Command Center</span>
               <button
                 type="button"
+                data-autofocus="true"
                 aria-label="Tutup Menu"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A1A1A6]"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A1A1A6] hover:text-[#F5F5F7]"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -279,20 +279,20 @@ export const AdminAreaDetailPage: React.FC = () => {
           {/* Header Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#2E2E32]">
             <div className="space-y-1.5 min-w-0">
-              <div className="text-xs text-[#A1A1A6] flex items-center gap-1.5">
+              <nav aria-label="Breadcrumb" className="text-xs text-[#A1A1A6] flex items-center gap-1.5">
                 <Link to="/lokasi" className="hover:text-[#D4A84B] transition-colors">
                   Lokasi &amp; Area
                 </Link>
-                <span>/</span>
+                <span aria-hidden="true">/</span>
                 <span className="text-[#F5F5F7]">Detail Area</span>
-              </div>
+              </nav>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-semibold text-[#F5F5F7] break-words">{site.name}</h1>
+                <h2 className="text-xl font-semibold text-[#F5F5F7] break-words">{site.name}</h2>
                 <span className="font-mono text-xs bg-[#1A1A1D] border border-[#2E2E32] px-2.5 py-0.5 rounded-md text-[#F5F5F7]">
                   {site.code}
                 </span>
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
                     site.isActive !== false
                       ? 'bg-[#34C759]/10 text-[#34C759] border-[#34C759]/30'
                       : 'bg-[#242428] text-[#A1A1A6] border-[#2E2E32]'
@@ -321,7 +321,7 @@ export const AdminAreaDetailPage: React.FC = () => {
                     <Pencil className="w-4 h-4" aria-hidden="true" />
                     <span>Edit Area</span>
                   </Link>
-                  {site.isActive !== false && (
+                  {site.isActive !== false ? (
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(site)}
@@ -330,6 +330,36 @@ export const AdminAreaDetailPage: React.FC = () => {
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                       <span>Nonaktifkan</span>
                     </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await sitesApi.update(site.id, { isActive: true });
+                            setToast(`Area "${site.name}" berhasil diaktifkan kembali.`);
+                            await loadDetail();
+                          } catch (err: any) {
+                            setError(
+                              err?.response?.data?.message ||
+                                'Gagal mengaktifkan kembali area.',
+                            );
+                          }
+                        }}
+                        className="min-h-[44px] px-4 rounded-[10px] bg-[#34C759]/15 hover:bg-[#34C759]/25 border border-[#34C759]/35 text-[#34C759] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <Check className="w-4 h-4" aria-hidden="true" />
+                        <span>Aktifkan Kembali</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(site)}
+                        className="min-h-[44px] px-4 rounded-[10px] bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 border border-[#FF3B30]/30 text-[#FF3B30] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        <span>Hapus Permanen</span>
+                      </button>
+                    </>
                   )}
                 </>
               )}
@@ -495,13 +525,13 @@ export const AdminAreaDetailPage: React.FC = () => {
                     </button>
                   </div>
 
-                  {resourceTab === 'checkpoints' && (
+                  {resourceTab === 'checkpoints' && checkpoints.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
                       {filteredCheckpoints.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setIsBatchPrintOpen(true)}
-                          className="min-h-[40px] px-3.5 rounded-[10px] bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-1.5 transition-colors"
+                          className="min-h-[44px] px-3.5 rounded-[10px] bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-1.5 transition-colors"
                         >
                           <Printer className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
                           <span>Cetak QR A4</span>
@@ -513,7 +543,7 @@ export const AdminAreaDetailPage: React.FC = () => {
                           onClick={() =>
                             setCpFormState({ isOpen: true, mode: 'create', checkpoint: null })
                           }
-                          className="min-h-[40px] px-3.5 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          className="min-h-[44px] px-3.5 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                         >
                           <span>+ Tambah Checkpoint di Area Ini</span>
                         </button>
@@ -620,7 +650,7 @@ export const AdminAreaDetailPage: React.FC = () => {
                                 </p>
                               </div>
 
-                              <div className="flex items-center gap-1.5 pt-2 border-t border-[#2E2E32]">
+                              <div className="flex items-center gap-1.5 pt-2 mt-auto border-t border-[#2E2E32]">
                                 <button
                                   type="button"
                                   onClick={() => setCpPrintTarget(cp)}
@@ -670,18 +700,21 @@ export const AdminAreaDetailPage: React.FC = () => {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {personnel.map((emp) => (
-                      <div
+                      <Link
                         key={emp.id}
-                        className="rounded-[10px] bg-[#111113] border border-[#2E2E32] p-3 text-xs flex items-center justify-between gap-2"
+                        to={`/karyawan/${emp.id}`}
+                        className="rounded-[10px] bg-[#111113] border border-[#2E2E32] hover:border-[#D4A84B]/50 hover:bg-[#161619] p-3 text-xs flex items-center justify-between gap-2 transition-colors group"
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#F5F5F7] truncate">{emp.fullName}</p>
+                          <p className="font-semibold text-[#F5F5F7] group-hover:text-[#D4A84B] transition-colors truncate">
+                            {emp.fullName}
+                          </p>
                           <p className="text-[#A1A1A6] truncate">
                             @{emp.username} / {roleNameMap[emp.role] || emp.role}
                           </p>
                         </div>
                         <span
-                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
                             emp.isActive !== false
                               ? 'bg-[#34C759]/10 text-[#34C759] border-[#34C759]/30'
                               : 'bg-[#242428] text-[#A1A1A6] border-[#2E2E32]'
@@ -689,7 +722,7 @@ export const AdminAreaDetailPage: React.FC = () => {
                         >
                           {emp.isActive !== false ? 'Aktif' : 'Nonaktif'}
                         </span>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -702,7 +735,14 @@ export const AdminAreaDetailPage: React.FC = () => {
       <DeleteAreaConfirmModal
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onSuccess={async (deletedSite) => {
+        onSuccess={async (deletedSite, permanent) => {
+          if (permanent) {
+            navigate('/lokasi', {
+              replace: true,
+              state: { toast: `Area "${deletedSite.name}" berhasil dihapus permanen.` },
+            });
+            return;
+          }
           setToast(`Area "${deletedSite.name}" berhasil dinonaktifkan.`);
           await loadDetail();
         }}

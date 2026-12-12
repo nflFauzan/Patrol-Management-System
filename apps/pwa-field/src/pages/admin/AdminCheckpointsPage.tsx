@@ -186,34 +186,34 @@ export const AdminCheckpointsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav
             aria-label="Navigasi Master Lokasi dan Checkpoint"
-            className="inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
+            className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
           >
             <Link
               to="/lokasi"
-              className="min-h-[40px] px-4 rounded-[9px] text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428] inline-flex items-center gap-2 transition-colors"
+              className="min-h-[44px] px-4 rounded-[9px] text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Area &amp; Site ({sites.length})</span>
+              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Area Aktif ({sites.length})</span>
             </Link>
             <Link
               to="/lokasi/checkpoint"
               aria-current="page"
-              className="min-h-[40px] px-4 rounded-[9px] bg-[#D4A84B] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-[9px] bg-[#D4A84B] text-[#0B0B0D] text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Checkpoint QR ({checkpoints.length})</span>
+              <QrCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Checkpoint QR ({checkpoints.length})</span>
             </Link>
           </nav>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIsBatchPrintOpen(true)}
               disabled={filteredList.length === 0}
-              className="min-h-[44px] px-4 rounded-[10px] bg-[#1A1A1D] hover:bg-[#242428] disabled:opacity-50 border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-2 transition-colors"
+              className="min-h-[44px] px-3 sm:px-4 rounded-[10px] bg-[#1A1A1D] hover:bg-[#242428] disabled:opacity-50 border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
             >
-              <Printer className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-              <span>Cetak Stiker QR A4 ({filteredList.length})</span>
+              <Printer className="w-4 h-4 text-[#D4A84B] shrink-0" aria-hidden="true" />
+              <span>Cetak QR A4 ({filteredList.length})</span>
             </button>
 
             {canManage && (
@@ -222,9 +222,9 @@ export const AdminCheckpointsPage: React.FC = () => {
                 onClick={() =>
                   setFormModalState({ isOpen: true, mode: 'create', checkpoint: null })
                 }
-                className="min-h-[44px] px-4 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+                className="min-h-[44px] px-3 sm:px-4 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
               >
-                <Plus className="w-4 h-4" aria-hidden="true" />
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Tambah Checkpoint</span>
               </button>
             )}
@@ -273,7 +273,7 @@ export const AdminCheckpointsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleCategoryFilterChange('')}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors tabular-nums ${
+                className={`min-h-[40px] px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors tabular-nums ${
                   filterCategory === ''
                     ? 'bg-[#242428] text-[#D4A84B] border border-[#D4A84B]/30'
                     : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
@@ -286,7 +286,7 @@ export const AdminCheckpointsPage: React.FC = () => {
                   key={opt.value}
                   type="button"
                   onClick={() => handleCategoryFilterChange(opt.value)}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition-colors tabular-nums ${
+                  className={`min-h-[40px] px-3 rounded-lg text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition-colors tabular-nums ${
                     filterCategory === opt.value
                       ? 'bg-[#242428] text-[#D4A84B] border border-[#D4A84B]/30'
                       : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
@@ -301,8 +301,8 @@ export const AdminCheckpointsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Filter Toolbar */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Filter Toolbar (Area + Search — Division handled cleanly by quick-filter pills above) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label htmlFor="filter-cp-site" className="sr-only">
                 Filter berdasarkan Area
@@ -313,29 +313,10 @@ export const AdminCheckpointsPage: React.FC = () => {
                 onChange={(e) => handleSiteFilterChange(e.target.value)}
                 className="w-full min-h-[44px] bg-[#111113] border border-[#2E2E32] rounded-[10px] px-3.5 py-2 text-xs font-medium text-[#F5F5F7] focus:outline-none focus:border-[#D4A84B] focus:ring-2 focus:ring-[#D4A84B]/20 transition-colors"
               >
-                <option value="">Semua Area ({sites.length})</option>
+                <option value="">Semua Area Aktif ({sites.length})</option>
                 {sites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="filter-cp-category" className="sr-only">
-                Filter berdasarkan Divisi
-              </label>
-              <select
-                id="filter-cp-category"
-                value={filterCategory}
-                onChange={(e) => handleCategoryFilterChange(e.target.value)}
-                className="w-full min-h-[44px] bg-[#111113] border border-[#2E2E32] rounded-[10px] px-3.5 py-2 text-xs font-medium text-[#F5F5F7] focus:outline-none focus:border-[#D4A84B] focus:ring-2 focus:ring-[#D4A84B]/20 transition-colors"
-              >
-                <option value="">Semua Divisi</option>
-                {CHECKPOINT_CATEGORY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
                   </option>
                 ))}
               </select>

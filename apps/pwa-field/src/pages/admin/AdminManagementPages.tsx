@@ -249,32 +249,26 @@ export const AdminLocationsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav
             aria-label="Navigasi Master Lokasi dan Checkpoint"
-            className="inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
+            className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex bg-[#1A1A1D] border border-[#2E2E32] rounded-[12px] p-1 gap-1"
           >
             <Link
               to="/lokasi"
               aria-current="page"
-              className="min-h-[40px] px-4 rounded-[9px] bg-[#D4A84B] text-[#0B0B0D] text-xs font-semibold inline-flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-[9px] bg-[#D4A84B] text-[#0B0B0D] text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Area &amp; Site ({sites.length})</span>
+              <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                Area Aktif ({sites.filter((s) => s.isActive !== false).length})
+              </span>
             </Link>
             <Link
               to="/lokasi/checkpoint"
-              className="min-h-[40px] px-4 rounded-[9px] text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428] inline-flex items-center gap-2 transition-colors"
+              className="min-h-[44px] px-4 rounded-[9px] text-xs font-medium text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-[#242428] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
-              <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Checkpoint QR ({checkpointCount})</span>
+              <QrCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Checkpoint QR ({checkpointCount})</span>
             </Link>
           </nav>
-
-          <Link
-            to="/lokasi/checkpoint"
-            className="min-h-[44px] px-4 rounded-[10px] bg-[#1A1A1D] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-2 transition-colors"
-          >
-            <QrCode className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-            <span>Kelola &amp; Cetak QR</span>
-          </Link>
         </div>
 
         <AreaManagementPanel

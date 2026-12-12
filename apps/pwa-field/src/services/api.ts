@@ -163,8 +163,13 @@ export const broadcastApi = {
         const res = await apiClient.put(`/sites/${id}`, data);
         return res.data;
       },
-      remove: async (id: string): Promise<{ id: string; deleted: boolean }> => {
-        const res = await apiClient.delete(`/sites/${id}`);
+      remove: async (
+        id: string,
+        permanent = false,
+      ): Promise<{ id: string; deleted: boolean; permanent?: boolean }> => {
+        const res = await apiClient.delete(`/sites/${id}`, {
+          params: permanent ? { permanent: 'true' } : undefined,
+        });
         return res.data;
       },
     };

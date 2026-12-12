@@ -254,7 +254,13 @@ export class UsersService {
     return rows.map((r) => this.mapUser(r));
   }
 
+  private static readonly UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   async findById(id: string): Promise<User> {
+    if (!id || !UsersService.UUID_REGEX.test(id)) {
+      throw new NotFoundException(`Karyawan dengan ID "${id}" tidak ditemukan.`);
+    }
     const row = await this.db.queryOne<any>(
       `
       SELECT 
@@ -487,12 +493,19 @@ export class UsersService {
       await this.syncUserRoleRow(id, dto.role);
     }
 
-    const mapped = this.mapUser({
-      ...row,
-      ...(effectiveSiteIds
-        ? { site_id: effectiveSiteIds[0] || null, multi_site_ids: effectiveSiteIds }
-        : {}),
-    });
+    // Reload user with site assignments joined so non-site updates (e.g., isActive toggle)
+    // never wipe multiSiteIds/siteNames in API responses.
+    let mapped: User;
+    try {
+      mapped = await this.findById(id);
+    } catch {
+      mapped = this.mapUser({
+        ...row,
+        ...(effectiveSiteIds
+          ? { site_id: effectiveSiteIds[0] || null, multi_site_ids: effectiveSiteIds }
+          : {}),
+      });
+    }
 
     const auditAction =
       dto.isActive === false && existing.is_active !== false

@@ -4,14 +4,19 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUUID,
   Matches,
   MaxLength,
 } from 'class-validator';
 import { CHECKPOINT_CATEGORIES, CheckpointCategory } from '@patrol/types';
 
+// Accepts standard 36-char UUIDs including deterministic seed UUIDs (e.g., 11111111-1111-...)
+export const RELAXED_UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class CreateCheckpointDto {
-  @IsUUID('4', { message: 'Area / Site wajib dipilih dengan format ID yang valid' })
+  @Matches(RELAXED_UUID_REGEX, {
+    message: 'Area / Site wajib dipilih dengan format ID yang valid',
+  })
   @IsNotEmpty({ message: 'Area / Site wajib dipilih' })
   siteId!: string;
 

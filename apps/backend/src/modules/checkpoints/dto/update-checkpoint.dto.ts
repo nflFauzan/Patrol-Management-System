@@ -3,15 +3,18 @@ import {
   IsIn,
   IsOptional,
   IsString,
-  IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
 import { CHECKPOINT_CATEGORIES, CheckpointCategory } from '@patrol/types';
+import { RELAXED_UUID_REGEX } from './create-checkpoint.dto';
 
 export class UpdateCheckpointDto {
   @IsOptional()
-  @IsUUID('4', { message: 'Area / Site harus memiliki format ID yang valid' })
+  @Matches(RELAXED_UUID_REGEX, {
+    message: 'Area / Site harus memiliki format ID yang valid',
+  })
   siteId?: string;
 
   @IsOptional()

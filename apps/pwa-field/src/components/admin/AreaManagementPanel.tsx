@@ -139,13 +139,13 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
               <input
                 type="text"
                 aria-label="Cari area atau site"
-                placeholder="Cari kode, nama, kota, PIC..."
+                placeholder="Cari area, kode, atau PIC..."
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full min-h-[44px] bg-[#111113] border border-[#2E2E32] rounded-[10px] pl-9 pr-9 py-2 text-xs text-[#F5F5F7] placeholder:text-[#6B6B70] focus:outline-none focus:border-[#D4A84B] focus:ring-2 focus:ring-[#D4A84B]/20 transition-colors"
+                className="w-full min-w-[230px] min-h-[44px] bg-[#111113] border border-[#2E2E32] rounded-[10px] pl-9 pr-9 py-2 text-xs text-[#F5F5F7] placeholder:text-[#6B6B70] focus:outline-none focus:border-[#D4A84B] focus:ring-2 focus:ring-[#D4A84B]/20 transition-colors"
               />
               {searchTerm && (
                 <button
@@ -181,7 +181,7 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
                     setStatusFilter(item.key);
                     setCurrentPage(1);
                   }}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-medium transition-colors ${
+                  className={`min-h-[40px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                     statusFilter === item.key
                       ? 'bg-[#242428] text-[#D4A84B] border border-[#D4A84B]/30'
                       : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
@@ -360,9 +360,13 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(site)}
-                                aria-label={`Hapus ${site.name}`}
-                                title="Nonaktifkan / Hapus Area"
-                                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 text-[#FF3B30] border border-[#FF3B30]/25 transition-colors"
+                                aria-label={
+                                  isSiteActive
+                                    ? `Nonaktifkan ${site.name}`
+                                    : `Hapus permanen ${site.name}`
+                                }
+                                title={isSiteActive ? 'Nonaktifkan Area' : 'Hapus Permanen Area'}
+                                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg bg-[#FF3B30]/10 hover:bg-[#FF3B30]/20 text-[#FF3B30] border border-[#FF3B30]/25 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -441,11 +445,15 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(site)}
-                            aria-label={`Hapus ${site.name}`}
+                            aria-label={
+                              isSiteActive
+                                ? `Nonaktifkan ${site.name}`
+                                : `Hapus permanen ${site.name}`
+                            }
                             className="min-h-[44px] px-3 rounded-lg bg-[#FF3B30]/10 border border-[#FF3B30]/30 text-[#FF3B30] font-semibold inline-flex items-center gap-1.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Hapus</span>
+                            <span>{isSiteActive ? 'Nonaktifkan' : 'Hapus Permanen'}</span>
                           </button>
                         </div>
                       )}
@@ -508,8 +516,12 @@ export const AreaManagementPanel: React.FC<AreaManagementPanelProps> = ({
       <DeleteAreaConfirmModal
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onSuccess={async (deletedSite) => {
-          setSuccessToast(`Area "${deletedSite.name}" berhasil dinonaktifkan.`);
+        onSuccess={async (deletedSite, permanent) => {
+          setSuccessToast(
+            permanent
+              ? `Area "${deletedSite.name}" berhasil dihapus permanen.`
+              : `Area "${deletedSite.name}" berhasil dinonaktifkan.`,
+          );
           await onRefresh();
         }}
       />

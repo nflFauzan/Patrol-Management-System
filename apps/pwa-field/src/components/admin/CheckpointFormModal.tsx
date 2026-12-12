@@ -344,7 +344,7 @@ export const CheckpointFormModal: React.FC<CheckpointFormModalProps> = ({
               <label htmlFor="cp-qr-token" className="text-xs font-medium text-[#A1A1A6]">
                 Kode Token QR (Otomatis)
               </label>
-              <span className="text-[11px] text-[#6B6B70]">Read-only</span>
+              <span className="text-[11px] text-[#6B6B70]">Hanya-baca</span>
             </div>
             <div className="flex items-center gap-2">
               <input

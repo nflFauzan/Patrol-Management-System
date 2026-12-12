@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { UnifiedShell } from '../../components/layout/UnifiedShell';
+import { useDialogAccessibility } from '../../hooks/useDialogAccessibility';
 import { useAuth } from '../../context/AuthContext';
 import { sitesApi, usersApi } from '../../services/api';
 import { EmployeeAvatar } from '../../components/admin/employees/EmployeeAvatar';
@@ -220,14 +221,14 @@ export const AdminEmployeesListPage: React.FC = () => {
         <div className="rounded-[14px] border border-[#2E2E32] bg-[#1A1A1D] p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg sm:text-xl font-bold text-[#F5F5F7] tracking-tight">
-                Data Induk Karyawan
+              <h2 className="text-base sm:text-lg font-semibold text-[#F5F5F7] tracking-tight">
+                Direktori Personil &amp; Penempatan
               </h2>
               <div className="inline-flex items-center gap-2 text-xs tabular-nums">
-                <span className="px-2.5 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[#34C759] font-semibold">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[#34C759] font-semibold whitespace-nowrap">
                   {counts.active} Aktif
                 </span>
-                <span className="px-2.5 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[#A1A1A6]">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[#A1A1A6] whitespace-nowrap">
                   {counts.inactive} Nonaktif
                 </span>
               </div>
@@ -237,24 +238,34 @@ export const AdminEmployeesListPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {tab === 'list' && filteredEmployees.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setIdCardTargets(filteredEmployees.slice(0, 24))}
-                className="min-h-[44px] px-4 rounded-[10px] bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-2 transition-colors"
-              >
-                <Printer className="w-4 h-4 text-[#D4A84B]" aria-hidden="true" />
-                <span>Cetak ID Card ({Math.min(filteredEmployees.length, 24)})</span>
-              </button>
-            )}
+          <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            {tab === 'list' && (() => {
+              const printableEmployees =
+                statusFilter === 'inactive'
+                  ? filteredEmployees
+                  : filteredEmployees.filter((e) => e.isActive !== false);
+              if (printableEmployees.length === 0) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setIdCardTargets(printableEmployees.slice(0, 24))}
+                  className="min-h-[44px] px-3 sm:px-4 rounded-[10px] bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
+                >
+                  <Printer className="w-4 h-4 text-[#D4A84B] shrink-0" aria-hidden="true" />
+                  <span>
+                    {statusFilter === 'inactive' ? 'Cetak ID Card' : 'Cetak ID Aktif'} (
+                    {Math.min(printableEmployees.length, 24)})
+                  </span>
+                </button>
+              );
+            })()}
 
             {canManage && (
               <Link
                 to="/karyawan/new"
-                className="min-h-[44px] px-4 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-bold inline-flex items-center gap-2 transition-colors active:scale-[0.98]"
+                className="min-h-[44px] px-3 sm:px-4 rounded-[10px] bg-[#D4A84B] hover:bg-[#C9A227] text-[#0B0B0D] text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors active:scale-[0.98]"
               >
-                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Tambah Karyawan</span>
               </Link>
             )}
@@ -492,12 +503,12 @@ export const AdminEmployeesListPage: React.FC = () => {
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-[#111113] text-[#A1A1A6] border-b border-[#2E2E32]">
                         <tr>
-                          <th className="px-4 py-3 font-medium">Karyawan</th>
-                          <th className="px-4 py-3 font-medium">Username</th>
-                          <th className="px-4 py-3 font-medium">Divisi &amp; Jabatan</th>
-                          <th className="px-4 py-3 font-medium">Penempatan Area</th>
-                          <th className="px-4 py-3 font-medium">Status</th>
-                          <th className="px-4 py-3 font-medium text-right">Aksi</th>
+                          <th className="px-3.5 py-3 font-medium">Karyawan</th>
+                          <th className="hidden 2xl:table-cell px-3.5 py-3 font-medium">Username</th>
+                          <th className="px-3.5 py-3 font-medium">Divisi &amp; Jabatan</th>
+                          <th className="px-3.5 py-3 font-medium">Penempatan Area</th>
+                          <th className="px-3.5 py-3 font-medium">Status</th>
+                          <th className="px-3.5 py-3 font-medium text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#2E2E32]">
@@ -512,10 +523,10 @@ export const AdminEmployeesListPage: React.FC = () => {
                               style={{ animationDelay: `${Math.min(idx * 25, 200)}ms` }}
                               className="animate-row-enter hover:bg-[#242428]/60 transition-colors"
                             >
-                              <td className="px-4 py-3">
+                              <td className="px-3.5 py-3">
                                 <Link
                                   to={`/karyawan/${emp.id}`}
-                                  className="flex items-center gap-3 group"
+                                  className="flex items-center gap-2.5 group"
                                 >
                                   <EmployeeAvatar
                                     avatarUrl={emp.avatarUrl}
@@ -524,59 +535,64 @@ export const AdminEmployeesListPage: React.FC = () => {
                                     size="md"
                                   />
                                   <div className="min-w-0">
-                                    <p className="text-[13px] font-semibold text-[#F5F5F7] group-hover:text-[#D4A84B] transition-colors truncate max-w-[220px]">
+                                    <p className="text-[13px] font-semibold text-[#F5F5F7] group-hover:text-[#D4A84B] transition-colors truncate max-w-[180px] xl:max-w-[220px]">
                                       {emp.fullName}
                                     </p>
-                                    <p className="text-[11px] text-[#6B6B70] truncate max-w-[220px]">
-                                      {emp.phone || emp.email || getRoleLabel(emp.role)}
+                                    <p className="text-[11px] text-[#6B6B70] truncate max-w-[180px] 2xl:max-w-[220px]">
+                                      <span className="2xl:hidden font-mono text-[#A1A1A6] mr-1.5">
+                                        @{emp.username}
+                                      </span>
+                                      <span>{emp.phone || emp.email || getRoleLabel(emp.role)}</span>
                                     </p>
                                   </div>
                                 </Link>
                               </td>
-                              <td className="px-4 py-3 font-mono text-[#A1A1A6]">
+                              <td className="hidden 2xl:table-cell px-3.5 py-3 font-mono text-[#A1A1A6] whitespace-nowrap">
                                 @{emp.username}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3.5 py-3">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold ${divMeta.badgeClass}`}
+                                    className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold whitespace-nowrap ${divMeta.badgeClass}`}
                                   >
                                     {divMeta.label}
                                   </span>
                                   {emp.division === 'SECURITY' && emp.securityRank && (
-                                    <span className="px-2 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[11px] text-[#D4A84B]">
+                                    <span className="px-2 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[11px] text-[#D4A84B] whitespace-nowrap">
                                       {getSecurityRankLabel(emp.securityRank)}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-[11px] text-[#6B6B70] mt-1">
+                                <p className="text-[11px] text-[#6B6B70] mt-1 whitespace-nowrap">
                                   {getRoleLabel(emp.role)}
                                 </p>
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3.5 py-3">
                                 {areaLabels.length === 0 ? (
-                                  <span className="text-[#6B6B70]">Belum ditempatkan</span>
+                                  <span className="text-[#6B6B70] whitespace-nowrap">
+                                    Belum ditempatkan
+                                  </span>
                                 ) : (
-                                  <div className="flex flex-wrap gap-1 max-w-[240px]">
+                                  <div className="flex flex-wrap gap-1 max-w-[200px] xl:max-w-[240px]">
                                     {areaLabels.slice(0, 2).map((name) => (
                                       <span
                                         key={name}
-                                        className="px-2 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[11px] text-[#F5F5F7] truncate max-w-[180px]"
+                                        className="px-2 py-0.5 rounded-md bg-[#111113] border border-[#2E2E32] text-[11px] text-[#F5F5F7] truncate max-w-[165px]"
                                       >
                                         {name}
                                       </span>
                                     ))}
                                     {areaLabels.length > 2 && (
-                                      <span className="px-2 py-0.5 rounded-md bg-[#D4A84B]/12 border border-[#D4A84B]/30 text-[11px] font-semibold text-[#D4A84B] tabular-nums">
+                                      <span className="px-2 py-0.5 rounded-md bg-[#D4A84B]/12 border border-[#D4A84B]/30 text-[11px] font-semibold text-[#D4A84B] tabular-nums whitespace-nowrap">
                                         +{areaLabels.length - 2} area
                                       </span>
                                     )}
                                   </div>
                                 )}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3.5 py-3 whitespace-nowrap">
                                 <span
-                                  className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold ${
+                                  className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold whitespace-nowrap ${
                                     isAct
                                       ? 'bg-[#34C759]/12 text-[#34C759] border-[#34C759]/30'
                                       : 'bg-[#FF3B30]/12 text-[#FF3B30] border-[#FF3B30]/30'
@@ -585,12 +601,12 @@ export const AdminEmployeesListPage: React.FC = () => {
                                   {isAct ? 'Aktif' : 'Nonaktif'}
                                 </span>
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3.5 py-3 whitespace-nowrap">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <Link
                                     to={`/karyawan/${emp.id}`}
                                     aria-label={`Detail ${emp.fullName}`}
-                                    className="min-w-[36px] min-h-[36px] px-2.5 rounded-lg bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-[#F5F5F7] inline-flex items-center gap-1 transition-colors"
+                                    className="min-w-[36px] min-h-[36px] px-2.5 rounded-lg bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-[#F5F5F7] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                                   >
                                     <Eye className="w-3.5 h-3.5 text-[#D4A84B]" aria-hidden="true" />
                                     <span>Detail</span>
@@ -599,7 +615,7 @@ export const AdminEmployeesListPage: React.FC = () => {
                                     <Link
                                       to={`/karyawan/edit/${emp.id}`}
                                       aria-label={`Edit ${emp.fullName}`}
-                                      className="min-w-[36px] min-h-[36px] px-2.5 rounded-lg bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-[#F5F5F7] inline-flex items-center gap-1 transition-colors"
+                                      className="min-w-[36px] min-h-[36px] px-2.5 rounded-lg bg-[#111113] hover:bg-[#242428] border border-[#2E2E32] text-[#F5F5F7] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                                     >
                                       <Pencil className="w-3.5 h-3.5 text-[#A1A1A6]" aria-hidden="true" />
                                       <span>Edit</span>
@@ -878,6 +894,12 @@ export const AdminEmployeeDetailPage: React.FC = () => {
 
   const [isIdCardOpen, setIsIdCardOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [confirmToggleOpen, setConfirmToggleOpen] = useState(false);
+  const toggleDialogRef = useDialogAccessibility(
+    confirmToggleOpen,
+    () => !togglingStatus && setConfirmToggleOpen(false),
+    { disableEscape: togglingStatus },
+  );
 
   const canManage = canManageEmployees(currentUser?.role);
   const canDelete = canDeleteEmployees(currentUser?.role);
@@ -939,14 +961,30 @@ export const AdminEmployeeDetailPage: React.FC = () => {
     try {
       const nextActive = employee.isActive === false;
       const updated = await usersApi.update(employee.id, { isActive: nextActive });
-      setEmployee(updated);
+      // Preserve site assignments as defense-in-depth alongside backend reload
+      const merged: User = {
+        ...updated,
+        siteId: updated.siteId ?? employee.siteId,
+        siteName: updated.siteName ?? employee.siteName,
+        multiSiteIds:
+          Array.isArray(updated.multiSiteIds) && updated.multiSiteIds.length > 0
+            ? updated.multiSiteIds
+            : employee.multiSiteIds,
+        siteNames:
+          Array.isArray(updated.siteNames) && updated.siteNames.length > 0
+            ? updated.siteNames
+            : employee.siteNames,
+      };
+      setEmployee(merged);
+      setConfirmToggleOpen(false);
       setToast(
         nextActive
-          ? `Akun "${updated.fullName}" berhasil diaktifkan kembali.`
-          : `Akun "${updated.fullName}" telah dinonaktifkan.`,
+          ? `Akun "${merged.fullName}" berhasil diaktifkan kembali.`
+          : `Akun "${merged.fullName}" telah dinonaktifkan.`,
       );
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Gagal mengubah status akun.');
+      setConfirmToggleOpen(false);
     } finally {
       setTogglingStatus(false);
     }
@@ -1020,7 +1058,7 @@ export const AdminEmployeeDetailPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={togglingStatus}
-                      onClick={handleToggleStatus}
+                      onClick={() => setConfirmToggleOpen(true)}
                       className="min-h-[44px] px-4 rounded-[10px] bg-[#1A1A1D] hover:bg-[#242428] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7] inline-flex items-center gap-2 transition-colors"
                     >
                       {togglingStatus ? (
@@ -1373,6 +1411,94 @@ export const AdminEmployeeDetailPage: React.FC = () => {
 
       {employee && (
         <>
+          {confirmToggleOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-toggle-emp-title"
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={(e) => {
+                if (e.target === e.currentTarget && !togglingStatus) {
+                  setConfirmToggleOpen(false);
+                }
+              }}
+            >
+              <div
+                ref={toggleDialogRef}
+                tabIndex={-1}
+                className="animate-surface-enter bg-[#1A1A1D] border border-[#2E2E32] rounded-[14px] max-w-md w-full overflow-hidden shadow-2xl focus:outline-none"
+              >
+                <div className="px-5 py-4 bg-[#141417] border-b border-[#2E2E32] flex items-center justify-between">
+                  <h3
+                    id="confirm-toggle-emp-title"
+                    className="text-sm font-semibold text-[#F5F5F7]"
+                  >
+                    {employee.isActive !== false
+                      ? 'Konfirmasi Nonaktifkan Akun'
+                      : 'Konfirmasi Aktifkan Kembali Akun'}
+                  </h3>
+                  <button
+                    type="button"
+                    aria-label="Tutup modal konfirmasi status karyawan"
+                    disabled={togglingStatus}
+                    onClick={() => setConfirmToggleOpen(false)}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[#A1A1A6] hover:text-[#F5F5F7]"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="p-5 space-y-4">
+                  <p className="text-xs text-[#A1A1A6] leading-relaxed">
+                    {employee.isActive !== false ? (
+                      <>
+                        Anda akan menonaktifkan akun{' '}
+                        <strong className="text-[#F5F5F7]">{employee.fullName}</strong> (@
+                        {employee.username}). Personil tidak dapat login, absen, maupun memindai
+                        QR patroli, sementara seluruh riwayat penempatan area &amp; laporan tetap
+                        tersimpan.
+                      </>
+                    ) : (
+                      <>
+                        Anda akan mengaktifkan kembali akun{' '}
+                        <strong className="text-[#F5F5F7]">{employee.fullName}</strong> (@
+                        {employee.username}) agar dapat kembali login dan menjalankan tugas di
+                        area penempatannya.
+                      </>
+                    )}
+                  </p>
+                  <div className="flex justify-end gap-2 pt-2 border-t border-[#2E2E32]">
+                    <button
+                      type="button"
+                      disabled={togglingStatus}
+                      onClick={() => setConfirmToggleOpen(false)}
+                      className="min-h-[44px] px-4 rounded-[10px] bg-[#242428] hover:bg-[#2E2E32] border border-[#2E2E32] text-xs font-semibold text-[#F5F5F7]"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      data-autofocus="true"
+                      disabled={togglingStatus}
+                      onClick={handleToggleStatus}
+                      className={`min-h-[44px] px-4 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 ${
+                        employee.isActive !== false
+                          ? 'bg-[#FF3B30] hover:bg-[#E0352B] text-white'
+                          : 'bg-[#34C759] hover:bg-[#2DB24E] text-[#0B0B0D]'
+                      }`}
+                    >
+                      {togglingStatus && (
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>
+                        {employee.isActive !== false ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <EmployeeIdCardModal
             isOpen={isIdCardOpen}
             users={[employee]}
@@ -1384,7 +1510,19 @@ export const AdminEmployeeDetailPage: React.FC = () => {
             onClose={() => setDeleteTarget(null)}
             onDeactivateInstead={async (target) => {
               const updated = await usersApi.update(target.id, { isActive: false });
-              setEmployee(updated);
+              setEmployee({
+                ...updated,
+                siteId: updated.siteId ?? employee.siteId,
+                siteName: updated.siteName ?? employee.siteName,
+                multiSiteIds:
+                  Array.isArray(updated.multiSiteIds) && updated.multiSiteIds.length > 0
+                    ? updated.multiSiteIds
+                    : employee.multiSiteIds,
+                siteNames:
+                  Array.isArray(updated.siteNames) && updated.siteNames.length > 0
+                    ? updated.siteNames
+                    : employee.siteNames,
+              });
               setToast(`Akun "${updated.fullName}" berhasil dinonaktifkan.`);
             }}
             onDeleted={(_target, msg) => {

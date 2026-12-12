@@ -70,7 +70,7 @@ return (
               </div>
               <div>
                 <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                  Portal Petugas Lapangan
+                  Portal Operasional &amp; Command Center
                 </h1>
                 <p className="text-xs font-medium text-slate-500 mt-0.5">
                   PT Berdikari Maju Selaras

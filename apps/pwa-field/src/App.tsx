@@ -65,6 +65,9 @@ const AdminBroadcastPage = lazy(() =>
 const AdminSettingsPage = lazy(() =>
   import('./pages/admin/AdminManagementPages').then((m) => ({ default: m.AdminSettingsPage })),
 );
+const AdminCheckpointInspectPage = lazy(
+  () => import('./pages/admin/AdminCheckpointInspectPage'),
+);
 
 const LazyFallback = () => (
   <div className="min-h-screen bg-[#0B0B0D] flex items-center justify-center text-[#D4A84B]">
@@ -105,6 +108,18 @@ const RoleSosRouter: React.FC = () => {
   return <PanicPage />;
 };
 
+const RolePatrolScanRouter: React.FC = () => {
+  const { user } = useAuth();
+  if (isAdminOrSupervisorRole(user?.role)) {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <AdminCheckpointInspectPage />
+      </Suspense>
+    );
+  }
+  return <PatrolScanPage />;
+};
+
 const ADMIN_ROLE_LIST = Array.from(ADMIN_ROLES);
 const SITE_MANAGER_ROLES = ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'SUPER_ADMIN'];
 const EMPLOYEE_MANAGER_ROLES = ['ADMIN_SUPER', 'ADMIN_AREA', 'OPS_MANAGER', 'HRD_PAYROLL', 'SUPER_ADMIN'];
@@ -131,19 +146,19 @@ export default function App() {
                 }
               />
 
-              {/* Field Officer Clean Semantic Routes */}
-              <Route path="/tugas" element={<ProtectedRoute><RoleTaskRouter /></ProtectedRoute>} />
-              <Route path="/riwayat" element={<ProtectedRoute><AttendanceHistoryPage /></ProtectedRoute>} />
+              {/* Field Officer Clean Semantic Routes (strictly separated from Admin roles) */}
+              <Route path="/tugas" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><RoleTaskRouter /></ProtectedRoute>} />
+              <Route path="/riwayat" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><AttendanceHistoryPage /></ProtectedRoute>} />
               <Route path="/profil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-              <Route path="/handover" element={<ProtectedRoute><HandoverPage /></ProtectedRoute>} />
-              <Route path="/clock-in" element={<ProtectedRoute><ClockInPage /></ProtectedRoute>} />
-              <Route path="/clock-out" element={<ProtectedRoute><ClockOutPage /></ProtectedRoute>} />
-              <Route path="/leave" element={<ProtectedRoute><LeavePage /></ProtectedRoute>} />
-              <Route path="/patrol-scan" element={<ProtectedRoute><PatrolScanPage /></ProtectedRoute>} />
-              <Route path="/driver-trip" element={<ProtectedRoute><DriverTripPage /></ProtectedRoute>} />
-              <Route path="/cleaning-checklist" element={<ProtectedRoute><CleaningChecklistPage /></ProtectedRoute>} />
-              <Route path="/staff-activity" element={<ProtectedRoute><StaffActivityPage /></ProtectedRoute>} />
-              <Route path="/panic" element={<ProtectedRoute><PanicPage /></ProtectedRoute>} />
+              <Route path="/handover" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><HandoverPage /></ProtectedRoute>} />
+              <Route path="/clock-in" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><ClockInPage /></ProtectedRoute>} />
+              <Route path="/clock-out" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><ClockOutPage /></ProtectedRoute>} />
+              <Route path="/leave" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><LeavePage /></ProtectedRoute>} />
+              <Route path="/patrol-scan" element={<ProtectedRoute><RolePatrolScanRouter /></ProtectedRoute>} />
+              <Route path="/driver-trip" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><DriverTripPage /></ProtectedRoute>} />
+              <Route path="/cleaning-checklist" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><CleaningChecklistPage /></ProtectedRoute>} />
+              <Route path="/staff-activity" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><StaffActivityPage /></ProtectedRoute>} />
+              <Route path="/panic" element={<ProtectedRoute disallowRoles={ADMIN_ROLE_LIST}><PanicPage /></ProtectedRoute>} />
 
               {/* Shared / Role-Aware SOS */}
               <Route path="/darurat-sos" element={<ProtectedRoute><RoleSosRouter /></ProtectedRoute>} />

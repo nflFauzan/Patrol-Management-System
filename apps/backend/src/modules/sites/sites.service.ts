@@ -322,7 +322,41 @@ export class SitesService implements OnModuleInit {
     return rows.map((r) => this.mapRow(r, shiftsMap.get(r.id) || []));
   }
 
+  private static readonly UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  private validatePicPhone(picPhone?: string | null): string | null {
+    const trimmed = picPhone?.trim() || '';
+    if (!trimmed) return null;
+    if (!/^[0-9+\-\s()]+$/.test(trimmed)) {
+      throw new BadRequestException(
+        'Nomor HP / WhatsApp PIC hanya boleh berisi angka dan simbol telepon (+, -, spasi).',
+      );
+    }
+    const digits = trimmed.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 20) {
+      throw new BadRequestException(
+        'Nomor HP / WhatsApp PIC harus berisi 8 hingga 20 digit angka yang valid.',
+      );
+    }
+    return trimmed;
+  }
+
+  private validateGeofenceRadius(rawRadius: unknown, fallback = 100): number {
+    if (rawRadius === undefined || rawRadius === null || rawRadius === '') {
+      return fallback;
+    }
+    const parsed = Number(rawRadius);
+    if (!Number.isFinite(parsed) || parsed < 20 || parsed > 5000) {
+      throw new BadRequestException('Radius geofence harus antara 20 hingga 5000 meter.');
+    }
+    return Math.round(parsed);
+  }
+
   async findById(id: string): Promise<Site> {
+    if (!id || !SitesService.UUID_REGEX.test(id)) {
+      throw new NotFoundException(`Area dengan ID "${id}" tidak ditemukan.`);
+    }
     const row = await this.db.queryOne<any>(
       `
       SELECT ${SITE_SELECT_COLUMNS}
@@ -389,7 +423,8 @@ export class SitesService implements OnModuleInit {
       throw new BadRequestException('Nama Area / Site wajib diisi');
     }
     const { lat, lon } = this.validateCoordinates(data.latitude ?? -6.2088, data.longitude ?? 106.8456);
-    const radius = Math.min(5000, Math.max(20, Number(data.geofenceRadiusMeters) || 100));
+    const radius = this.validateGeofenceRadius(data.geofenceRadiusMeters, 100);
+    const validatedPicPhone = this.validatePicPhone(data.picPhone);
     const code = this.generateSiteCode(name, data.code);
     const normalizedShifts = this.normalizeShiftsInput(data.shifts);
     const legacy = this.pickLegacyShiftTimes(normalizedShifts, data);
@@ -428,7 +463,7 @@ export class SitesService implements OnModuleInit {
           data.city?.trim() || 'Indonesia',
           data.facilityType?.trim() || 'Kantor',
           data.picName?.trim() || null,
-          data.picPhone?.trim() || null,
+          validatedPicPhone,
           data.operationalHours?.trim() || null,
           lat,
           lon,
@@ -464,10 +499,14 @@ export class SitesService implements OnModuleInit {
       data.latitude ?? existing.latitude,
       data.longitude ?? existing.longitude,
     );
-    const radius = Math.min(
-      5000,
-      Math.max(20, Number(data.geofenceRadiusMeters ?? existing.geofenceRadiusMeters) || 100),
+    const radius = this.validateGeofenceRadius(
+      data.geofenceRadiusMeters,
+      existing.geofenceRadiusMeters || 100,
     );
+    const validatedPicPhone =
+      data.picPhone !== undefined
+        ? this.validatePicPhone(data.picPhone)
+        : existing.picPhone ?? null;
     const code = data.code?.trim() ? data.code.trim().toUpperCase().slice(0, 20) : existing.code;
 
     const hasShiftUpdate = data.shifts !== undefined;
@@ -516,7 +555,7 @@ export class SitesService implements OnModuleInit {
           data.city !== undefined ? data.city?.trim() || 'Indonesia' : existing.city,
           data.facilityType !== undefined ? data.facilityType?.trim() || 'Kantor' : existing.facilityType ?? 'Kantor',
           data.picName !== undefined ? data.picName?.trim() || null : existing.picName ?? null,
-          data.picPhone !== undefined ? data.picPhone?.trim() || null : existing.picPhone ?? null,
+          validatedPicPhone,
           data.operationalHours !== undefined
             ? data.operationalHours?.trim() || null
             : existing.operationalHours ?? null,
@@ -549,8 +588,43 @@ export class SitesService implements OnModuleInit {
     }
   }
 
-  async remove(id: string): Promise<{ id: string; deleted: boolean }> {
+  async remove(
+    id: string,
+    permanent = false,
+  ): Promise<{ id: string; deleted: boolean; permanent?: boolean }> {
     const existing = await this.findById(id);
+
+    if (permanent) {
+      const usage = await this.db.queryOne<{
+        attendance_count: string;
+        patrol_count: string;
+        sos_count: string;
+      }>(
+        `SELECT
+          (SELECT COUNT(*) FROM attendances WHERE site_id = $1) AS attendance_count,
+          (SELECT COUNT(*) FROM patrol_logs WHERE site_id = $1) AS patrol_count,
+          (SELECT COUNT(*) FROM sos_alerts WHERE site_id = $1) AS sos_count`,
+        [existing.id],
+      );
+
+      const totalUsage =
+        parseInt(usage?.attendance_count || '0', 10) +
+        parseInt(usage?.patrol_count || '0', 10) +
+        parseInt(usage?.sos_count || '0', 10);
+
+      if (totalUsage > 0) {
+        throw new BadRequestException(
+          'Area tidak dapat dihapus permanen karena sudah memiliki riwayat absensi, patroli, atau SOS. Gunakan opsi Nonaktifkan agar rekam jejak tetap terjaga.',
+        );
+      }
+
+      await this.db.query(`DELETE FROM site_shifts WHERE site_id = $1`, [existing.id]);
+      await this.db.query(`DELETE FROM checkpoints WHERE site_id = $1`, [existing.id]);
+      await this.db.query(`DELETE FROM user_site_assignments WHERE site_id = $1`, [existing.id]);
+      await this.db.query(`DELETE FROM sites WHERE id = $1`, [existing.id]);
+      return { id: existing.id, deleted: true, permanent: true };
+    }
+
     await this.db.query(
       `UPDATE sites SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
       [existing.id],

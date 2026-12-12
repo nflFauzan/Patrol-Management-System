@@ -22,8 +22,8 @@ export default defineConfig({
         name: 'Patrol System - PT Berdikari Maju Selaras',
         short_name: 'Patrol-BMS',
         description: 'PT Berdikari Maju Selaras - Patrol & Facility Management System',
-        theme_color: '#0b3d91',
-        background_color: '#ffffff',
+        theme_color: '#0B0B0D',
+        background_color: '#0B0B0D',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

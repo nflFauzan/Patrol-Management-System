@@ -70,10 +70,11 @@ export class SitesController {
   @Roles(UserRole.ADMIN_SUPER, UserRole.ADMIN_AREA, UserRole.OPS_MANAGER)
   async remove(
     @Param('id') id: string,
+    @Query('permanent') permanent: string | undefined,
     @CurrentUser() user: User,
-  ): Promise<{ id: string; deleted: boolean }> {
+  ): Promise<{ id: string; deleted: boolean; permanent?: boolean }> {
     await this.sitesService.assertUserCanManageSite(id, user);
-    return this.sitesService.remove(id);
+    return this.sitesService.remove(id, permanent === 'true');
   }
 
   @Post(':id/verify-geofence')
